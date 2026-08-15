@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 0 — Foundation
 
-**Current work item:** `0.3` — Install and run MagicMirror locally
+**Current work item:** `0.4` — Configure MagicMirror server-only mode
 
-**Current status:** TODO
+**Current status:** BLOCKED — requires Ubuntu server access
 
-**Next recommended work:** Install MagicMirror² 2.37.0 following current official guidance, get the default dashboard rendering in a browser, and document start/stop. This step can be done on the macOS workstation; Ubuntu server access becomes necessary starting at 0.4.
+**Next recommended work:** Obtain Ubuntu server access (hostname/IP, SSH user/key). Once available: configure MagicMirror server-only mode on Ubuntu, bind to the LAN address, set the IP whitelist for LAN clients, and confirm a second machine can reach the dashboard.
 
 ## Completed
 
@@ -35,6 +35,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] Established the Current Work Item and persistent status-tracking protocol in `.goosehints`.
 - [DONE] `0.1` — Repository and environment audit (completed 2026-08-15).
 - [DONE] `0.2` — Establish the Node/MagicMirror development toolchain (completed 2026-08-15).
+- [DONE] `0.3` — Install and run MagicMirror locally (completed 2026-08-15).
 
 ## Baseline — 0.1 audit findings (2026-08-15)
 
@@ -120,11 +121,35 @@ This file is the persistent handoff/status record for agents.
 - Formatting/linting/testing tooling (planned for Phase 2 first custom module: ESLint + Prettier; Vitest).
 - `.env.example` template (deferred until the first real secret is required).
 
+## Local MagicMirror — 0.3 record (2026-08-15)
+
+### Established
+
+- MagicMirror **v2.37.0** cloned into `MagicMirror/` (git-ignored) at commit `4b4a5953` (master).
+- Installed production dependencies via `npm run install-mm` under Node 26.1.0 (207 packages).
+- Created `config/config.js` and `config/custom.css` from the shipped samples.
+- Documented install/start/stop in `docs/operations/development-workflow.md`.
+
+### Validation performed
+
+- `npm run config:check` → no syntax errors; module structure valid (exit 0).
+- Started `node ./serveronly` (server-only mode) → bound to `localhost:8080`.
+- `curl http://localhost:8080/` → **HTTP 200**, 2956 bytes, `<title>MagicMirror²</title>`. Page loads `js/main.js`, `defaultmodules/*`, `socket.io`, etc. (module markup injected client-side by `js/main.js`).
+- Server log: "All module helpers loaded", "Server started", "Ready to go! Please point your browser to: http://localhost:8080".
+- System info record: MM v2.37.0, node 26.1.0, platform darwin / macOS 26.3.
+- Stopped the server; confirmed no process remains on port 8080.
+
+### Decisions / notes
+
+- Local development uses **server-only mode** (`npm run server`), not the Electron shell (`npm start`).
+- `npm run install-mm` (production deps only) is sufficient for server-only; Electron/dev tooling omitted.
+- The vendored `MagicMirror/` clone is git-ignored and must not be committed.
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
 
-- **Ubuntu server access:** hostname/IP, SSH credentials/key, user account (needed before 0.4; 0.3 can run on the workstation).
+- **Ubuntu server access (active blocker for 0.4):** hostname/IP, SSH credentials/key, user account.
 - **Raspberry Pi access:** hostname/IP, credentials, OS version, display hardware (needed before 0.6).
 - Exact Raspberry Pi OS/browser configuration.
 - Physical display/touchscreen hardware.
@@ -140,14 +165,12 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `0.3`.
-2. The current work item is **0.3 — Install and run MagicMirror locally**.
-3. **This can proceed on the macOS workstation.** Ubuntu server access is not required for 0.3.
-4. Toolchain is ready: `nvm use` → Node 26.1.0 with npm 11.13.0. Run `npm run check` to verify.
-5. Install MagicMirror 2.37.0 per current official guidance. Use the smallest viable configuration. Document start/stop.
-6. **Warning:** the latest MagicMirror (2.37.0) requires Node >=22.21.1 — the default macOS Node 20.16.0 will NOT work. Run `nvm use` first.
-7. Ubuntu server access is needed starting at **0.4** (server-only mode, LAN binding). Obtain hostname/IP/SSH credentials from the user before or during 0.4.
-8. Use `execution-roadmap.md` numbering (0.1–0.7), not the coarser numbering in `phase-0-foundation.md`.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `0.4`.
+2. The current work item is **0.4 — Configure MagicMirror server-only mode**, status **BLOCKED**.
+3. **Do not begin 0.4 until the user provides Ubuntu server access** (hostname/IP, SSH user/key). Record access details safely outside Git.
+4. MagicMirror 2.37.0 is already installed and verified locally in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
+5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
+6. Use `execution-roadmap.md` numbering (0.1–0.7), not the coarser numbering in `phase-0-foundation.md`.
 
 ### When completing work
 

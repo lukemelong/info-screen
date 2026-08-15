@@ -49,6 +49,44 @@ The check verifies Node and npm against the required range and exits non-zero on
 - Planned for when the first custom module is written (Phase 2): ESLint (flat config) + Prettier for style; a Node test runner (e.g., Vitest) for unit tests.
 - Conventions will be added to this document when the first custom code lands.
 
+## Running MagicMirror locally (Phase 0.3)
+
+MagicMirror 2.37.0 is vendored in `MagicMirror/` (git-ignored) for local development.
+
+### One-time install (for reproducibility)
+
+```bash
+nvm use                                  # activate Node 26.1.0
+git clone https://github.com/MagicMirrorOrg/MagicMirror.git MagicMirror
+cd MagicMirror
+npm run install-mm                       # production dependencies only
+cp config/config.js.sample config/config.js
+cp config/custom.css.sample config/custom.css
+npm run config:check                     # validate config
+```
+
+### Start / stop
+
+```bash
+cd MagicMirror
+nvm use
+npm run server                           # server-only mode -> http://localhost:8080
+# Ctrl+C to stop
+```
+
+`npm start` launches the Electron desktop shell; local development and verification use server-only mode (`npm run server`) plus a browser.
+
+### Verify
+
+- `npm run config:check` — validates `config/config.js`.
+- `npm run server`, then open `http://localhost:8080` (or `curl` it): expect HTTP 200 and `<title>MagicMirror²</title>`. Module markup is injected client-side by `js/main.js`.
+
+### Notes
+
+- Default config binds `localhost:8080` with IP whitelist `127.0.0.1` / `::1`. LAN/server-only binding is configured in Phase 0.4.
+- Server-only mode does not require Electron; `npm run install-mm` (production deps) is sufficient.
+- The clone is git-ignored; do not commit MagicMirror itself.
+
 ## Development loop
 
 1. Read the current feature/architecture documents.
