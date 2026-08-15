@@ -1,0 +1,139 @@
+# Kitchen Dashboard — goose project context
+
+This repository contains the implementation and project documentation for a household information dashboard built on MagicMirror².
+
+## Working rules
+
+- Read `AGENTS.md` before making implementation decisions.
+- Read `docs/INDEX.md` to locate the authoritative document for the task at hand.
+- Use `docs/roadmap/execution-roadmap.md` as the ordered implementation queue.
+- Use `docs/roadmap/work-log.md` as the persistent execution state and handoff record.
+- Before implementing a feature, read its feature document and the relevant architecture/roadmap documents.
+- Keep implementation decisions aligned with the long-term goals in `docs/project-scope.md`.
+- Update `docs/roadmap/work-log.md` after meaningful implementation work. Keep it factual and concise.
+- Do not silently make architectural decisions that materially affect future phases. When direction is genuinely ambiguous, stop and ask the user.
+- Prefer small, independently verifiable increments over large rewrites.
+- Preserve the ability to support multiple display clients and future interactive/touch interfaces.
+- Treat secrets as server-side configuration; never hard-code credentials or expose API secrets to display clients.
+- Do not expose MagicMirror directly to the public Internet. Prefer LAN-only access and private-network tooling for remote administration.
+- Avoid premature infrastructure complexity. Do not add a database, message broker, container orchestration, or separate shared service unless the current phase has a concrete need for it.
+- Verify current upstream documentation before relying on version-specific behavior of MagicMirror², Raspberry Pi OS, Node.js, or external APIs.
+
+## Persistent work-state protocol
+
+The roadmap and work log form the project's state machine. `.goosehints` contains the rules; `docs/roadmap/work-log.md` contains the mutable state.
+
+### Source of truth
+
+- `docs/roadmap/execution-roadmap.md` = ordered list of planned work items and acceptance criteria.
+- `docs/roadmap/work-log.md` = authoritative current status, current work item, validation history, blockers, and handoff state.
+- `.goosehints` = rules for maintaining that state. Do not use `.goosehints` itself as a mutable progress log.
+
+### Current Work Item
+
+Always maintain an explicit `Current Work Item` in `docs/roadmap/work-log.md`.
+
+The Current Work Item must contain:
+
+- the exact roadmap ID, e.g. `0.1`;
+- the roadmap title;
+- the current status;
+- the next recommended action or acceptance target.
+
+When a task begins:
+
+1. Read `work-log.md`.
+2. Confirm the Current Work Item.
+3. If it is `TODO`, change it to `IN PROGRESS` in the work log before substantial implementation.
+4. Do not silently skip an earlier incomplete item unless the roadmap explicitly marks it `DEFERRED`/`BLOCKED` or the user redirects the work.
+
+When a task finishes:
+
+1. Validate the task against the acceptance criteria in `docs/roadmap/execution-roadmap.md`.
+2. Change the task status in the work log to `DONE`, `BLOCKED`, or `DEFERRED` as appropriate.
+3. Record the validation performed and any material decisions.
+4. Set `Current Work Item` to the earliest remaining `TODO` item whose dependencies are satisfied.
+5. Record a concise handoff note explaining what the next agent should read or do.
+6. Stop. Do not automatically implement the next work item.
+
+### Choosing the next step
+
+The next step is the **earliest incomplete roadmap item whose dependencies are satisfied**.
+
+Prefer the execution order in `docs/roadmap/execution-roadmap.md`. Do not reorder work simply because another task looks more interesting.
+
+A task may be skipped only when:
+
+- it is explicitly `DEFERRED` with a recorded reason;
+- it is `BLOCKED` by a documented dependency;
+- the user explicitly redirects the roadmap; or
+- the roadmap itself states that the task is conditional and its prerequisite need has not materialized.
+
+When the roadmap contains conditional work, do not begin it merely because it appears next. Record the condition in the work log and select the next applicable item.
+
+### Status integrity
+
+Never mark a task `DONE` just because code was written.
+
+`DONE` requires:
+
+- acceptance criteria satisfied;
+- relevant tests/checks run;
+- relevant manual verification completed when needed;
+- documentation updated where behavior/architecture changed;
+- work log updated.
+
+If the task cannot be completed safely, use `BLOCKED` and record exactly what is needed. Do not mark partial work as `DONE`.
+
+### Scope control
+
+One numbered roadmap item should normally be one focused agent session.
+
+- Implement only the current work item.
+- Make the minimum supporting changes required to complete it.
+- Record attractive future ideas in the roadmap/backlog instead of implementing them opportunistically.
+- Do not begin the next numbered item in the same session unless the user explicitly asks for batching.
+
+### Ambiguity protocol
+
+Stop and ask the user if:
+
+- two project documents conflict;
+- a choice would materially change architecture, security, provider selection, data ownership, persistent storage, multi-display capability, or future interaction;
+- a required external dependency cannot be selected safely from the available information.
+
+Do not ask for confirmation on routine implementation details that are already determined by the documentation.
+
+## Required behavior before implementation
+
+1. Inspect the repository and relevant docs.
+2. Read `docs/roadmap/work-log.md` and identify the Current Work Item.
+3. Read the matching item in `docs/roadmap/execution-roadmap.md` and its relevant feature/architecture documents.
+4. If the Current Work Item is `TODO`, mark it `IN PROGRESS` in the work log before substantial implementation.
+5. State or record the acceptance criteria before substantial implementation when the roadmap/feature document does not already provide them.
+6. Implement the smallest useful slice.
+7. Run the relevant checks/tests.
+8. Update documentation/work tracking if the change alters architecture, behavior, or completion state.
+9. If the current item is complete, mark it `DONE`, identify the next eligible item, update `Current Work Item`, and stop.
+10. If a requirement conflicts with a documented architectural decision, stop and ask rather than choosing silently.
+
+## Documentation map
+
+- `AGENTS.md` — project-wide execution contract
+- `docs/INDEX.md` — documentation map and reading order
+- `docs/project-scope.md` — product vision, goals, non-goals, and stretch goals
+- `docs/architecture/system.md` — target system architecture and deployment model
+- `docs/architecture/data-and-integration.md` — integration/data-flow conventions
+- `docs/ux/information-hierarchy.md` — dashboard UX principles and information priority
+- `docs/roadmap/roadmap.md` — phase-level strategy and dependencies
+- `docs/roadmap/execution-roadmap.md` — ordered work-item queue and acceptance criteria
+- `docs/roadmap/work-log.md` — persistent implementation status and Current Work Item
+- `docs/features/phase-0-foundation.md` — environment/infrastructure foundation
+- `docs/features/phase-1-baseline-dashboard.md` — baseline MagicMirror dashboard
+- `docs/features/phase-2-flight-status.md` — first custom flight feature
+- `docs/features/phase-3-cohesive-dashboard.md` — custom visual system and priority behavior
+- `docs/features/phase-4-home-information-service.md` — extraction of shared household services
+- `docs/features/phase-5-interaction.md` — touch and interactive behavior
+- `docs/features/phase-6-household-intelligence.md` — contextual/priority-driven dashboard
+- `docs/operations/development-workflow.md` — local development, deployment, and recovery expectations
+- `docs/decisions/architecture-decisions.md` — durable architectural decisions and rationale

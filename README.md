@@ -1,0 +1,29 @@
+# Kitchen Dashboard
+
+A household information system built around MagicMirror², hosted on an Ubuntu home server and displayed through dedicated clients such as a Raspberry Pi 4.
+
+## Agent entry point
+
+Start with `AGENTS.md`, then `docs/INDEX.md`.
+
+The repository uses Goose's project context mechanism via `.goosehints`. Goose documents `.goosehints` as a project context/hints file and supports custom context filenames through `CONTEXT_FILE_NAMES`.
+
+## Architecture at a glance
+
+```text
+Ubuntu server
+  └── MagicMirror² server
+          |
+          +---- Raspberry Pi 4 + display
+          +---- additional displays/clients later
+```
+
+MagicMirror is the first presentation layer. Future shared services may normalize and cache household data for multiple consumers.
+
+## Documentation
+
+See `docs/INDEX.md` for the documentation tree and task-specific reading guide.
+
+## Status
+
+See `docs/roadmap/work-log.md` for the current implementation state and handoff notes.
