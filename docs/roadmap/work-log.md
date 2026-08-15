@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 0 — Foundation
 
-**Current work item:** `0.2` — Establish the Node/MagicMirror development toolchain
+**Current work item:** `0.3` — Install and run MagicMirror locally
 
 **Current status:** TODO
 
-**Next recommended work:** Determine/pin the Node.js version (nvm v26.1.0 is compatible with MagicMirror 2.37.0; default macOS node v20.16.0 is not). Establish npm conventions, dependency commands, environment-variable handling, and document the toolchain. See baseline findings below for known constraints.
+**Next recommended work:** Install MagicMirror² 2.37.0 following current official guidance, get the default dashboard rendering in a browser, and document start/stop. This step can be done on the macOS workstation; Ubuntu server access becomes necessary starting at 0.4.
 
 ## Completed
 
@@ -34,6 +34,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] Created the ordered execution roadmap with independently verifiable work items.
 - [DONE] Established the Current Work Item and persistent status-tracking protocol in `.goosehints`.
 - [DONE] `0.1` — Repository and environment audit (completed 2026-08-15).
+- [DONE] `0.2` — Establish the Node/MagicMirror development toolchain (completed 2026-08-15).
 
 ## Baseline — 0.1 audit findings (2026-08-15)
 
@@ -97,13 +98,34 @@ This file is the persistent handoff/status record for agents.
 - Created `.gitignore` (`.DS_Store`, `node_modules/`, `.env*`, `MagicMirror/`).
 - Removed stray citation artifact from `README.md` line 9.
 
+## Toolchain — 0.2 record (2026-08-15)
+
+### Established
+
+- **Node pinned to 26.1.0** via `.nvmrc` (compatible with MagicMirror 2.37.0 engines `>=22.21.1 <23 || >=24`). nvm 0.40.3 present.
+- **Package manager: npm** (bundled with Node). Node 26.1.0 bundles npm 11.13.0; project requires `npm >=10`. No yarn/pnpm.
+- **Root `package.json`** added: `name: kitchen-dashboard`, `private: true`, `engines` field, `npm run check` script. No runtime dependencies yet.
+- **Toolchain self-check** `scripts/check-toolchain.js` validates Node/npm against the required range and exits non-zero on mismatch.
+- **`.gitignore`** already covers `.env*`, `node_modules/`, `.DS_Store`, `MagicMirror/`.
+- **Documented** the toolchain in `docs/operations/development-workflow.md` (Node, npm, version manifest, basic checks, secrets, and deferred lint/test conventions).
+
+### Validation performed
+
+- Ran `node scripts/check-toolchain.js` with default Node 20.16.0 → correctly fails (exit 1), flags incompatible Node.
+- Ran `npm run check` with `nvm use 26.1.0` → passes (exit 0): Node 26.1.0 + npm 11.13.0.
+- Confirmed nvm 26.1.0 resolves and is runnable in this shell environment.
+
+### Deferred (not introduced yet — no custom code exists)
+
+- Formatting/linting/testing tooling (planned for Phase 2 first custom module: ESLint + Prettier; Vitest).
+- `.env.example` template (deferred until the first real secret is required).
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
 
-- **Ubuntu server access:** hostname/IP, SSH credentials/key, user account (needed before 0.3).
+- **Ubuntu server access:** hostname/IP, SSH credentials/key, user account (needed before 0.4; 0.3 can run on the workstation).
 - **Raspberry Pi access:** hostname/IP, credentials, OS version, display hardware (needed before 0.6).
-- **Exact Node.js version to pin** (resolve in 0.2; nvm v26.1.0 is the lead candidate given MagicMirror 2.37.0 engines).
 - Exact Raspberry Pi OS/browser configuration.
 - Physical display/touchscreen hardware.
 - Flight data provider.
@@ -118,12 +140,14 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `0.2`.
-2. The current work item is **0.2 — Establish the Node/MagicMirror development toolchain**.
-3. This task can proceed on the macOS workstation without the Ubuntu server.
-4. Key constraint to carry forward: MagicMirror 2.37.0 requires Node `>=22.21.1 <23 || >=24`. nvm v26.1.0 is present and compatible; the default `node` v20.16.0 on PATH is not.
-5. Before starting 0.3+, obtain Ubuntu server access details from the user (hostname/IP, SSH config, user account). These are not documented anywhere in the repo.
-6. Use `execution-roadmap.md` numbering (0.1–0.7), not the coarser numbering in `phase-0-foundation.md`.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `0.3`.
+2. The current work item is **0.3 — Install and run MagicMirror locally**.
+3. **This can proceed on the macOS workstation.** Ubuntu server access is not required for 0.3.
+4. Toolchain is ready: `nvm use` → Node 26.1.0 with npm 11.13.0. Run `npm run check` to verify.
+5. Install MagicMirror 2.37.0 per current official guidance. Use the smallest viable configuration. Document start/stop.
+6. **Warning:** the latest MagicMirror (2.37.0) requires Node >=22.21.1 — the default macOS Node 20.16.0 will NOT work. Run `nvm use` first.
+7. Ubuntu server access is needed starting at **0.4** (server-only mode, LAN binding). Obtain hostname/IP/SSH credentials from the user before or during 0.4.
+8. Use `execution-roadmap.md` numbering (0.1–0.7), not the coarser numbering in `phase-0-foundation.md`.
 
 ### When completing work
 

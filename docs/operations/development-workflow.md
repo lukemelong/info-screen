@@ -1,5 +1,54 @@
 # Development and Operations Workflow
 
+## Toolchain (Phase 0.2)
+
+### Node.js
+
+- Required range (from MagicMirror 2.37.0 `engines`): `>=22.21.1 <23 || >=24`.
+- Pinned version for this repository: **26.1.0** (see `.nvmrc`).
+- Manage Node with [nvm](https://github.com/nvm-sh/nvm). Run `nvm use` in the repository root to activate the pinned version.
+- A compatible alternative is any Node 24 LTS (`>=24`). The default macOS `node` on PATH (v20.16.0 at baseline) is **not** compatible.
+
+### Package manager
+
+- **npm** (bundled with Node) is the package manager. No yarn, no pnpm.
+- Node 26.1.0 bundles npm 11.13.0; the project requires `npm >=10`.
+- Install dependencies per project with `npm install` once MagicMirror and custom modules are present (Phase 0.3+).
+
+### Version manifest
+
+- `.nvmrc` — pinned Node version (`26.1.0`).
+- `package.json` → `engines` — authoritative Node/npm compatibility range; `npm install` warns on mismatch.
+
+### Basic checks
+
+Run the toolchain self-check:
+
+```bash
+npm run check
+```
+
+or directly:
+
+```bash
+node scripts/check-toolchain.js
+```
+
+The check verifies Node and npm against the required range and exits non-zero on failure. Run it with the pinned Node active (`nvm use` first).
+
+### Secrets and environment variables
+
+- Secrets are **server-side only** and must never be committed or shipped to display clients.
+- Local overrides go in `.env` (git-ignored). When the first real secret is required, commit a `.env.example` template with placeholder values only.
+- Document required secrets by name, never by value (see `docs/architecture/data-and-integration.md`).
+- Never hard-code credentials in browser-side module code.
+
+### Formatting / linting / testing
+
+- Not yet introduced — there is no custom code yet (Phase 0).
+- Planned for when the first custom module is written (Phase 2): ESLint (flat config) + Prettier for style; a Node test runner (e.g., Vitest) for unit tests.
+- Conventions will be added to this document when the first custom code lands.
+
 ## Development loop
 
 1. Read the current feature/architecture documents.

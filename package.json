@@ -1,0 +1,13 @@
+{
+  "name": "kitchen-dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Household information dashboard built on MagicMirror²",
+  "engines": {
+    "node": ">=22.21.1 <23 || >=24",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "check": "node scripts/check-toolchain.js"
+  }
+}
