@@ -12,13 +12,13 @@ This file is the persistent handoff/status record for agents.
 
 ## Current state
 
-**Current phase:** Phase 0 — Foundation
+**Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `0.4` — Configure MagicMirror server-only mode
+**Current work item:** `1.1` — Clock and date
 
-**Current status:** BLOCKED — requires Ubuntu server access
+**Current status:** TODO
 
-**Next recommended work:** Obtain Ubuntu server access (hostname/IP, SSH user/key). Once available: configure MagicMirror server-only mode on Ubuntu, bind to the LAN address, set the IP whitelist for LAN clients, and confirm a second machine can reach the dashboard.
+**Next recommended work:** Configure the default `clock` module in `MagicMirror/config/config.js` for the household timezone (America/Toronto) and a sensible date format, then verify time/date render correctly in the browser and survive a restart.
 
 ## Completed
 
@@ -36,6 +36,34 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `0.1` — Repository and environment audit (completed 2026-08-15).
 - [DONE] `0.2` — Establish the Node/MagicMirror development toolchain (completed 2026-08-15).
 - [DONE] `0.3` — Install and run MagicMirror locally (completed 2026-08-15).
+
+## Sequencing decision — 2026-08-15 (user redirect)
+
+**Decision:** Develop dashboard features locally on the macOS workstation first; defer Ubuntu server and Raspberry Pi infrastructure until the application is in place.
+
+**Effect on roadmap:**
+
+- Phase 0 items **0.4, 0.5, 0.6, 0.7** are **DEFERRED** — they require the Ubuntu server and/or Raspberry Pi. Their full work + acceptance criteria remain in `docs/roadmap/execution-roadmap.md`.
+- Phase 0's exit condition ("do not begin Phase 1 until the system reliably boots into a working dashboard on the intended display path") is **superseded by this decision** for local feature development.
+- The Ubuntu server remains the intended production host (ADR-001/ADR-002). This is a **sequencing change only**, not an architecture change.
+
+## Deferred infrastructure work (pick up later)
+
+Paused, not dropped. Full instructions remain in `docs/roadmap/execution-roadmap.md`.
+
+| Item | Requires | Resume when |
+|------|----------|-------------|
+| 0.4 — Configure MagicMirror server-only mode | Ubuntu server | Ubuntu hostname/IP + SSH access available |
+| 0.5 — Ubuntu service and restart behavior | Ubuntu server | After 0.4 |
+| 0.6 — Raspberry Pi display client | Ubuntu + Raspberry Pi | After 0.4; Pi OS/browser + display hardware chosen |
+| 0.7 — Failure and recovery verification | Ubuntu + Pi | After 0.5 and 0.6 |
+
+Key facts already established for when these resume:
+
+- MagicMirror **2.37.0** requires Node `>=22.21.1 <23 || >=24` (Node 26.1.0 verified working).
+- Server-only mode: `cd MagicMirror && npm run server` (default `localhost:8080` per `config/config.js`).
+- For LAN access later: set `address` to the LAN interface and extend `ipWhitelist` (see comments in `MagicMirror/config/config.js.sample`).
+- Secrets stay server-side; never commit `.env` files.
 
 ## Baseline — 0.1 audit findings (2026-08-15)
 
@@ -149,9 +177,9 @@ This file is the persistent handoff/status record for agents.
 
 These are intentionally left open until implementation or provider research requires them:
 
-- **Ubuntu server access (active blocker for 0.4):** hostname/IP, SSH credentials/key, user account.
-- **Raspberry Pi access:** hostname/IP, credentials, OS version, display hardware (needed before 0.6).
-- Exact Raspberry Pi OS/browser configuration.
+- **Ubuntu server access:** hostname/IP, SSH credentials/key, user account (deferred; needed to resume 0.4–0.7).
+- **Raspberry Pi access:** hostname/IP, credentials, OS version, display hardware (deferred; needed to resume 0.6).
+- Exact Raspberry Pi OS/browser configuration (deferred).
 - Physical display/touchscreen hardware.
 - Flight data provider.
 - Traffic provider.
@@ -165,12 +193,13 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `0.4`.
-2. The current work item is **0.4 — Configure MagicMirror server-only mode**, status **BLOCKED**.
-3. **Do not begin 0.4 until the user provides Ubuntu server access** (hostname/IP, SSH user/key). Record access details safely outside Git.
-4. MagicMirror 2.37.0 is already installed and verified locally in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.1`.
+2. The current work item is **1.1 — Clock and date**, status TODO.
+3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
+4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. Use `execution-roadmap.md` numbering (0.1–0.7), not the coarser numbering in `phase-0-foundation.md`.
+6. Provider-dependent items ahead (1.2 weather, 1.3 calendar, 1.4 traffic) will need provider/credential decisions — stop and ask before selecting a paid or rate-limited provider.
+7. Use `execution-roadmap.md` numbering.
 
 ### When completing work
 

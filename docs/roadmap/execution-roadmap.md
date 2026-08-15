@@ -202,6 +202,8 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 Do not begin Phase 1 until the system can reliably boot into a working dashboard on the intended display path.
 
+> **Sequencing note (2026-08-15):** Items **0.4–0.7 are DEFERRED** pending Ubuntu server / Raspberry Pi setup. Per user direction, feature development (Phase 1+) proceeds on the macOS workstation while infrastructure is set up later. The Phase 0 exit condition above is superseded by this decision for local feature development — it still applies to the eventual production (Ubuntu + Pi) deployment. See `docs/roadmap/work-log.md` → "Sequencing decision" and "Deferred infrastructure work".
+
 ---
 
 # Phase 1 — Baseline Dashboard
