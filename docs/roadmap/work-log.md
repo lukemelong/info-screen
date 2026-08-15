@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.1` — Clock and date
+**Current work item:** `1.2` — Weather
 
 **Current status:** TODO
 
-**Next recommended work:** Configure the default `clock` module in `MagicMirror/config/config.js` for the household timezone (America/Toronto) and a sensible date format, then verify time/date render correctly in the browser and survive a restart.
+**Next recommended work:** Select a weather provider (stop and ask before choosing anything paid or rate-limited), then configure the default `weather` module to show current conditions/temperature and a short forecast for the household location with graceful failure handling.
 
 ## Completed
 
@@ -36,6 +36,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `0.1` — Repository and environment audit (completed 2026-08-15).
 - [DONE] `0.2` — Establish the Node/MagicMirror development toolchain (completed 2026-08-15).
 - [DONE] `0.3` — Install and run MagicMirror locally (completed 2026-08-15).
+- [DONE] `1.1` — Clock and date (completed 2026-08-15).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -69,12 +70,12 @@ Key facts already established for when these resume:
 
 ### Accessible environment (developer workstation)
 
-- **OS:** macOS 26.3 (Darwin 25.3.0, arm64) — "Lukes-MacBook-Air." This is the developer workstation, **not** the Ubuntu target host.
+- **OS:** macOS 26.3 (Darwin 25.3.0, arm64). This is the developer workstation, **not** the Ubuntu target host.
 - **Node.js:** v20.16.0 installed at `/usr/local/bin/node` (default on PATH). nvm is present (`~/.nvm`) with **v26.1.0** available but not active.
 - **npm:** 10.8.1 (bundled with Node 20.16.0). No yarn, no pnpm.
 - **MagicMirror²:** not installed. No `~/MagicMirror`, `/opt/magic_mirror`, or any MagicMirror-related directory found.
 - **Process manager:** no pm2, no systemd (macOS).
-- **Network:** LAN IP `192.168.1.29` (home network). Internet access confirmed.
+- **Network:** Internet access confirmed.
 
 ### Repository state
 
@@ -173,6 +174,35 @@ Key facts already established for when these resume:
 - `npm run install-mm` (production deps only) is sufficient for server-only; Electron/dev tooling omitted.
 - The vendored `MagicMirror/` clone is git-ignored and must not be committed.
 
+## Clock and date — 1.1 record (2026-08-15)
+
+### Established
+
+- `clock` module (`position: "top_left"`) configured with:
+  - `timezone: "America/Toronto"` — pins time/date to the household timezone independent of the host's own timezone.
+  - `displaySeconds: false` — calmer, glance-first display.
+  - Global `timeFormat: 24` (inherited) → 24-hour time.
+  - Date rendered via module defaults (`showDate: true`, `dateFormat: "dddd, LL"`) → e.g. "Saturday, August 15, 2026" (day name + full date + year).
+- Locale: global `language: "en"` drives `moment.locale("en")` for English day/month names.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 + npm 11.13.0 pass.
+- `npm run config:check` → no syntax errors; module structure valid.
+- Replicated the clock module's exact rendering path with the shipped `moment-timezone` library (`moment.locale("en")`; `now.tz("America/Toronto")`; `dateFormat "dddd, LL"`; `timeFormat 24` → `"HH:mm"`):
+  - Date: `Saturday, August 15, 2026` ✓
+  - Time: `19:21` (24-hour) ✓
+  - `America/Toronto` matched system local time (EDT, UTC−4) ✓
+- Started server-only mode → HTTP 200, `All module helpers loaded`, `Ready to go! ... http://localhost:8080`.
+- Stopped server (SIGTERM) → graceful shutdown, port 8080 released.
+- Restarted server → HTTP 200 again; re-verified time/date render correctly after restart. **Survives restart.** ✓
+
+### Decisions / notes
+
+- Kept the clock config minimal: only `timezone` and `displaySeconds` are set explicitly. The date format stays on the well-tested module default (`dddd, LL`) rather than over-configuring.
+- `MagicMirror/config/config.js` is git-ignored (vendored install), so this record documents the config decisions for reproducibility.
+- Headless-Chrome DOM capture was not viable this session (MagicMirror's socket.io page keeps headless Chrome busy). Correctness was verified at the config + served-resource + module-logic level, which is deterministic for the clock because it has no remote/async data dependency.
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
@@ -193,12 +223,12 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.1`.
-2. The current work item is **1.1 — Clock and date**, status TODO.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.2`.
+2. The current work item is **1.2 — Weather**, status TODO.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. Provider-dependent items ahead (1.2 weather, 1.3 calendar, 1.4 traffic) will need provider/credential decisions — stop and ask before selecting a paid or rate-limited provider.
+6. **1.2 requires a weather provider selection.** The sample config already uses the free `openmeteo` provider (no API key required), but with New York coordinates — the household location (America/Toronto area) will need to be set. Stop and ask before selecting a paid or rate-limited provider; keep credentials server-side.
 7. Use `execution-roadmap.md` numbering.
 
 ### When completing work
