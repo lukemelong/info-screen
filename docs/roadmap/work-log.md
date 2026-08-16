@@ -16,9 +16,9 @@ This file is the persistent handoff/status record for agents.
 
 **Current work item:** `1.3` — Shared calendar
 
-**Current status:** TODO
+**Current status:** IN PROGRESS — config infrastructure and calendar setup ready; awaiting user ICS_URL in .env
 
-**Next recommended work:** Evaluate the MagicMirror calendar ecosystem (built-in `calendar` module), connect the shared household calendar, and show upcoming events with readable times and a sensible visible-event count.
+**Next recommended work:** Add the real Google Calendar ICS URL to `.env`, then verify event rendering and graceful failure.
 
 ## Completed
 
@@ -242,6 +242,41 @@ Key facts already established for when these resume:
 - `MagicMirror/config/config.js` is git-ignored (vendored install), so this record documents the config decisions for reproducibility.
 - Test artifacts (`/tmp/weather-test`, client scripts) were removed after verification.
 
+## Config infrastructure — 1.3 setup record (2026-08-16)
+
+### Problem addressed
+
+Prior phases edited `MagicMirror/config/config.js` directly — inside the git-ignored `MagicMirror/` vendored install. The actual dashboard config was not version-controlled or visible to the user, and there was no place to put secrets (`.env`) for the calendar ICS URL.
+
+### Established
+
+- **`config/config.js`** (repo root, committed) — canonical, version-controlled dashboard config. Uses MagicMirror 2.37.0's native `${VAR}` env-var substitution for secrets (e.g. `url: "${ICS_URL}"`).
+- **`.env.example`** (committed) — documents required secrets. Currently only `ICS_URL`.
+- **`.env`** (git-ignored) — holds real secret values; user fills this in. Verified `.gitignore` correctly ignores `.env` while allowing `.env.example` (via `!.env.example`).
+- **`scripts/start-mirror.sh`** (committed, executable) — start wrapper: loads `.env`, requires `ICS_URL`, copies `config/config.js` → `MagicMirror/config/config.js`, activates pinned Node via nvm, starts MagicMirror server-only mode.
+- **`package.json`** — added `npm start` → `bash scripts/start-mirror.sh`.
+- **`docs/operations/development-workflow.md`** — updated Start/stop and verify flow to reference `npm start` from repo root.
+
+### Config decisions for the calendar module
+
+- Replaced the sample "US Holidays" calendar with the household calendar (`header: "Calendar"`), sourced from `${ICS_URL}`.
+- `maximumEntries: 10` (user-confirmed; may refine later).
+- Defaults kept: `fetchInterval` 1 hour, relative time display, fade on.
+- Google Calendar private ICS feed is the chosen source; the `calendars` array already supports adding more sources later (door left open for other services).
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 + npm 11.13.0 pass.
+- `bash -n scripts/start-mirror.sh` → no syntax errors.
+- `git check-ignore` → `.env` ignored ✓, `.env.example` NOT ignored ✓.
+- Verified `${ICS_URL}` substitution resolves correctly against a test value.
+- `npm run config:check` (with `ICS_URL` set) → config valid, module structure valid.
+- Full server + socket.io client test with a public ICS feed (`/calendar` namespace): `ADD_CALENDAR` → calendar fetcher created → **5 events parsed and broadcast** (`CALENDAR_EVENTS`), HTTP 200 ✓.
+
+### Next step (blocking on user)
+
+User will add their real Google Calendar ICS URL to `.env`; then verify real event rendering and graceful failure handling to complete 1.3.
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
@@ -252,7 +287,6 @@ These are intentionally left open until implementation or provider research requ
 - Physical display/touchscreen hardware.
 - Flight data provider.
 - Traffic provider.
-- Calendar provider/authentication strategy.
 - Whether/when to introduce Docker.
 - Whether/when a database is justified.
 - Whether/when a separate home-information service is justified.
@@ -262,16 +296,11 @@ These are intentionally left open until implementation or provider research requ
 ### For the next agent session
 
 1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.3`.
-2. The current work item is **1.3 — Shared calendar**, status TODO.
-3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
+2. The current work item is **1.3 — Shared calendar**, status IN PROGRESS. The config infrastructure is ready; the user still needs to add their real Google Calendar ICS URL to `.env`.
+3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). **New start flow:** `npm start` from the repo root (sources `.env`, copies `config/config.js` → `MagicMirror/config/config.js`, activates nvm, starts MM). See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. **1.3 requires a calendar provider/authorization decision.** The sample config currently connects to a public US Holidays ICS. The user needs to share:
-   - Which household calendar service they use (Google Calendar, iCloud, CalDAV, etc.)
-   - Any authentication credentials (these go in `.env`, never committed)
-   - The ICS feed URL if available
-   - Number of events to display
-   The built-in `calendar` module supports ICS/CalDAV feeds — prefer using it before writing custom calendar code.
+6. **Config is now version-controlled at `config/config.js`** (repo root). Secrets go in `.env` (git-ignored, see `.env.example` for required variables). Settings that already exist in the config: clock (timezone), weather (Ottawa lat/lon, openmeteo), calendar (Google ICS via `${ICS_URL}`, 10 entries).
 7. Use `execution-roadmap.md` numbering.
 
 ### When completing work

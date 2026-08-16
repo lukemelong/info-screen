@@ -68,13 +68,21 @@ npm run config:check                     # validate config
 ### Start / stop
 
 ```bash
-cd MagicMirror
-nvm use
-npm run server                           # server-only mode -> http://localhost:8080
+npm start                                # from repository root; runs scripts/start-mirror.sh
 # Ctrl+C to stop
 ```
 
-`npm start` launches the Electron desktop shell; local development and verification use server-only mode (`npm run server`) plus a browser.
+`npm start` sources `.env` (git-ignored) for secrets, copies the canonical `config/config.js` into the vendored `MagicMirror/` install, activates the pinned Node version via nvm, and starts MagicMirror in server-only mode at `http://localhost:8080`.
+
+To start MagicMirror directly (e.g. after editing `config/config.js` manually):
+
+```bash
+cd MagicMirror
+nvm use
+npm run server
+```
+
+MagicMirror's `npm start` (Electron desktop shell) is not used for this project; local development and verification use server-only mode plus a browser.
 
 ### Verify
 

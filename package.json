@@ -8,6 +8,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "check": "node scripts/check-toolchain.js"
+    "check": "node scripts/check-toolchain.js",
+    "start": "bash scripts/start-mirror.sh"
   }
 }
