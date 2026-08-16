@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.3` — Shared calendar
+**Current work item:** `1.4` — Traffic/commute
 
-**Current status:** IN PROGRESS — config infrastructure and calendar setup ready; awaiting user ICS_URL in .env
+**Current status:** TODO
 
-**Next recommended work:** Add the real Google Calendar ICS URL to `.env`, then verify event rendering and graceful failure.
+**Next recommended work:** Identify a useful commute representation, select a suitable provider only when needed, and show a simple at-a-glance route/time result with graceful failure handling.
 
 ## Completed
 
@@ -38,6 +38,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `0.3` — Install and run MagicMirror locally (completed 2026-08-15).
 - [DONE] `1.1` — Clock and date (completed 2026-08-15).
 - [DONE] `1.2` — Weather (completed 2026-08-16).
+- [DONE] `1.3` — Shared calendar (completed 2026-08-16).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -273,9 +274,23 @@ Prior phases edited `MagicMirror/config/config.js` directly — inside the git-i
 - `npm run config:check` (with `ICS_URL` set) → config valid, module structure valid.
 - Full server + socket.io client test with a public ICS feed (`/calendar` namespace): `ADD_CALENDAR` → calendar fetcher created → **5 events parsed and broadcast** (`CALENDAR_EVENTS`), HTTP 200 ✓.
 
-### Next step (blocking on user)
+### Real-calendar validation (completed 2026-08-16)
 
-User will add their real Google Calendar ICS URL to `.env`; then verify real event rendering and graceful failure handling to complete 1.3.
+- User added the Google Calendar private ICS URL to `.env` (git-ignored).
+- Full server + socket.io client test with the **real household calendar**:
+  - Calendar fetcher created, **43 events fetched and parsed** ✓
+  - `CALENDAR_EVENTS` broadcast with correct titles, times, and `fullDayEvent` flags (all-day events correctly detected) ✓
+  - HTTP 200 ✓
+- Graceful failure:
+  - Malformed URL → `CALENDAR_ERROR` (`MODULE_ERROR_MALFORMED_URL`), cleanly rejected ✓
+  - Unreachable URL (DNS failure) → `CALENDAR_ERROR` (`MODULE_ERROR_NO_CONNECTION`) with automatic retry (15s backoff) ✓
+  - Server remained alive and served HTTP 200 after both failures ✓
+- Refresh: default `fetchInterval` 1 hour confirmed; calendarfetcher fetches on creation and refetches on the interval / when stale.
+
+### Notes
+
+- The real Google Calendar ICS URL is a **secret** (contains the account email and a private token) and lives only in `.env`. It is not referenced anywhere in the committed repo; `config/config.js` uses `${ICS_URL}`.
+- `maximumEntries: 10` is the display limit; the fetcher broadcasts all parsed events (43) and the client module slices to 10 for display.
 
 ## Pending decisions
 
@@ -295,13 +310,14 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.3`.
-2. The current work item is **1.3 — Shared calendar**, status IN PROGRESS. The config infrastructure is ready; the user still needs to add their real Google Calendar ICS URL to `.env`.
-3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). **New start flow:** `npm start` from the repo root (sources `.env`, copies `config/config.js` → `MagicMirror/config/config.js`, activates nvm, starts MM). See `docs/operations/development-workflow.md`.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.4`.
+2. The current work item is **1.4 — Traffic/commute**, status TODO.
+3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). **Start flow:** `npm start` from the repo root (sources `.env`, copies `config/config.js` → `MagicMirror/config/config.js`, activates nvm, starts MM). See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. **Config is now version-controlled at `config/config.js`** (repo root). Secrets go in `.env` (git-ignored, see `.env.example` for required variables). Settings that already exist in the config: clock (timezone), weather (Ottawa lat/lon, openmeteo), calendar (Google ICS via `${ICS_URL}`, 10 entries).
-7. Use `execution-roadmap.md` numbering.
+6. **Config is version-controlled at `config/config.js`** (repo root). Secrets go in `.env` (git-ignored, see `.env.example` for required variables). Existing config: clock (timezone America/Toronto), weather (Ottawa, openmeteo), calendar (Google ICS via `${ICS_URL}`, 10 entries).
+7. **1.4 requires a traffic/commute provider decision.** Stop and ask the user before selecting a paid or rate-limited provider; keep credentials server-side (in `.env`).
+8. Use `execution-roadmap.md` numbering.
 
 ### When completing work
 
