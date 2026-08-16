@@ -292,6 +292,24 @@ Prior phases edited `MagicMirror/config/config.js` directly — inside the git-i
 - The real Google Calendar ICS URL is a **secret** (contains the account email and a private token) and lives only in `.env`. It is not referenced anywhere in the committed repo; `config/config.js` uses `${ICS_URL}`.
 - `maximumEntries: 10` is the display limit; the fetcher broadcasts all parsed events (43) and the client module slices to 10 for display.
 
+### Bug fix — calendar stuck on "Loading…" (2026-08-16)
+
+**Symptom:** the calendar widget showed "Loading…" indefinitely.
+
+**Root cause:** when MagicMirror is started without `.env` sourced (e.g. MagicMirror's own `npm start` Electron shell, or `npm run server` run directly), `ICS_URL` is absent from `process.env`. MagicMirror leaves the literal `${ICS_URL}` placeholder in the served config. The calendar module then sends a malformed URL; the node helper's malformed-URL error path omits the `id` field, so the client silently ignores `CALENDAR_ERROR` and never leaves the loading state.
+
+**Fix applied:**
+
+- `config/config.js` now builds the `modules` array programmatically and includes the calendar module **only when `process.env.ICS_URL` is set**. When unset (dev mode), the calendar is omitted entirely, so no stuck "Loading…".
+- Added `npm run dev` → `bash scripts/start-mirror.sh dev`. Dev mode tolerates a missing `.env`/`ICS_URL` (calendar omitted); prod mode (`npm start`) still requires `.env` + `ICS_URL`.
+- Documented the distinction between repo-root `npm start`/`npm run dev` (server-only, no Electron) and MagicMirror's own `npm start` (Electron full-screen, does not source `.env`) in `docs/operations/development-workflow.md`.
+
+**Validation performed:**
+
+- Without `ICS_URL`: config check passes; `/config` endpoint omits the calendar module ✓
+- With `ICS_URL`: calendar module present with real Google URL; socket.io test returns 43 events ✓
+- `npm run check` → toolchain OK; `bash -n scripts/start-mirror.sh` → no syntax errors ✓
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:

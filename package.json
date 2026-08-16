@@ -9,6 +9,7 @@
   },
   "scripts": {
     "check": "node scripts/check-toolchain.js",
-    "start": "bash scripts/start-mirror.sh"
+    "start": "bash scripts/start-mirror.sh",
+    "dev": "bash scripts/start-mirror.sh dev"
   }
 }

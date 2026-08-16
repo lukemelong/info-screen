@@ -68,11 +68,15 @@ npm run config:check                     # validate config
 ### Start / stop
 
 ```bash
-npm start                                # from repository root; runs scripts/start-mirror.sh
+npm start                                # prod: requires .env with ICS_URL
+npm run dev                              # dev: tolerates missing .env/ICS_URL (calendar omitted)
 # Ctrl+C to stop
 ```
 
-`npm start` sources `.env` (git-ignored) for secrets, copies the canonical `config/config.js` into the vendored `MagicMirror/` install, activates the pinned Node version via nvm, and starts MagicMirror in server-only mode at `http://localhost:8080`.
+Both commands run `scripts/start-mirror.sh` in **server-only mode** (no Electron full-screen window). They source `.env` (git-ignored) for secrets, copy the canonical `config/config.js` into the vendored `MagicMirror/` install, activate the pinned Node version via nvm, and serve at `http://localhost:8080`.
+
+- `npm start` (prod) requires `.env` and `ICS_URL`; it fails loudly if they are missing.
+- `npm run dev` tolerates a missing `.env`/`ICS_URL`; the calendar module is omitted (see `config/config.js`), so the rest of the dashboard still runs for local development.
 
 To start MagicMirror directly (e.g. after editing `config/config.js` manually):
 
@@ -82,7 +86,7 @@ nvm use
 npm run server
 ```
 
-MagicMirror's `npm start` (Electron desktop shell) is not used for this project; local development and verification use server-only mode plus a browser.
+MagicMirror's own `npm start` (run inside `MagicMirror/`) launches the Electron desktop shell in full screen and does **not** source the repo-root `.env` — do not use it for this project.
 
 ### Verify
 

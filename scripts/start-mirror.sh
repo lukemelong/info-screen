@@ -8,25 +8,34 @@
 #      MagicMirror install.
 #   3. Activate the pinned Node version and start MagicMirror.
 #
-# Usage: npm start   (from the repository root)
+# Modes:
+#   npm start     -> prod (default): requires .env with ICS_URL
+#   npm run dev   -> dev: tolerates a missing .env/ICS_URL; the calendar
+#                    module is omitted (see config/config.js), so the rest of
+#                    the dashboard still runs for local development.
+#
+# Both modes run server-only (no Electron full-screen window).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:-prod}"
 
-# 1. Load .env if present (fail loudly on missing secrets rather than silently
-#    rendering an empty calendar).
+# 1. Load .env if present. In prod mode, fail loudly on a missing file; in dev
+#    mode, continue without secrets (the calendar will simply be omitted).
 ENV_FILE="${REPO_ROOT}/.env"
-if [[ ! -f "${ENV_FILE}" ]]; then
+if [[ -f "${ENV_FILE}" ]]; then
+	set -a
+	# shellcheck disable=SC1090
+	source "${ENV_FILE}"
+	set +a
+elif [[ "${MODE}" != "dev" ]]; then
 	echo "ERROR: ${ENV_FILE} not found. Copy .env.example to .env and fill in your values." >&2
 	exit 1
 fi
-set -a
-# shellcheck disable=SC1090
-source "${ENV_FILE}"
-set +a
 
-# Require ICS_URL (the only secret the dashboard currently needs).
-if [[ -z "${ICS_URL:-}" ]]; then
+# In prod mode, require ICS_URL (the only secret the dashboard currently needs).
+# In dev mode, a missing ICS_URL is fine — the calendar module is skipped.
+if [[ "${MODE}" != "dev" && -z "${ICS_URL:-}" ]]; then
 	echo "ERROR: ICS_URL is not set in ${ENV_FILE}." >&2
 	exit 1
 fi
