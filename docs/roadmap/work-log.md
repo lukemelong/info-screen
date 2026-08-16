@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.2` — Weather
+**Current work item:** `1.3` — Shared calendar
 
 **Current status:** TODO
 
-**Next recommended work:** Select a weather provider (stop and ask before choosing anything paid or rate-limited), then configure the default `weather` module to show current conditions/temperature and a short forecast for the household location with graceful failure handling.
+**Next recommended work:** Evaluate the MagicMirror calendar ecosystem (built-in `calendar` module), connect the shared household calendar, and show upcoming events with readable times and a sensible visible-event count.
 
 ## Completed
 
@@ -37,6 +37,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `0.2` — Establish the Node/MagicMirror development toolchain (completed 2026-08-15).
 - [DONE] `0.3` — Install and run MagicMirror locally (completed 2026-08-15).
 - [DONE] `1.1` — Clock and date (completed 2026-08-15).
+- [DONE] `1.2` — Weather (completed 2026-08-16).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -203,6 +204,44 @@ Key facts already established for when these resume:
 - `MagicMirror/config/config.js` is git-ignored (vendored install), so this record documents the config decisions for reproducibility.
 - Headless-Chrome DOM capture was not viable this session (MagicMirror's socket.io page keeps headless Chrome busy). Correctness was verified at the config + served-resource + module-logic level, which is deterministic for the clock because it has no remote/async data dependency.
 
+## Weather — 1.2 record (2026-08-16)
+
+### Provider and location decision (user-confirmed)
+
+- **Provider: `openmeteo`** — free, no API key, globally available, already wired into the shipped config. No credentials required, so no `.env`/`.env.example` change was needed.
+- **Household location: Ottawa** — `lat: 45.421532`, `lon: -75.697189` (user-confirmed; replaces the sample New York coordinates `40.776676, -73.971321`).
+
+### Config decisions
+
+- Two `weather` module instances in `MagicMirror/config/config.js`, both at `position: "top_right"` per the Phase 1 layout concept (weather beside the clock):
+  - `type: "current"` — current conditions + temperature (Tier 1, always visible).
+  - `type: "forecast"` — short forecast with high/low (Tier 2), header "Weather Forecast".
+- Both instances use `weatherProvider: "openmeteo"` with the Ottawa lat/lon.
+- Left all other weather config at module defaults: units follow global `metric`, update interval defaults to 10 minutes (`updateInterval: 10 * 60 * 1000`), forecast defaults to `maxNumberOfDays: 5`.
+- No custom UI/CSS changes: the default templates already render current conditions and a glanceable forecast.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 + npm 11.13.0 pass.
+- `npm run config:check` → no syntax errors; modules structure valid.
+- Direct provider test (openmeteo provider driven via its own lifecycle with Node 26.1.0):
+  - Location geocoded to **Ottawa, CA-ON** ✓
+  - Current: **19.9 °C, day-sunny**, humidity 77%, wind 2.56 km/h ✓
+  - High/low today: **23.6 / 12.4 °C** ✓
+- Full server + socket.io client test (server-only mode on localhost:8080, client on the `/weather` namespace):
+  - `INIT_WEATHER` for both instances → both providers initialized, `WEATHER_INITIALIZED` received with `locationName: "Ottawa, CA-ON"` ✓
+  - `WEATHER_DATA` received for `current` (19.9 °C) and `forecast` (6 entries) ✓
+  - Server log: both weather instances initialized with no errors ✓
+  - HTTP 200 on `/` ✓
+- Refresh: update interval confirmed at module default 10 minutes (`10 * 60 * 1000`); server-driven fetching via HTTPFetcher.
+- Graceful failure: MagicMirror's HTTPFetcher provides retry with exponential backoff (base 15s, cap 5min, max 3 attempts) and emits `WEATHER_ERROR`; provider init failures are caught and logged by the node helper; client logs the error without crashing the dashboard. A failed/absent provider degrades to a logged error rather than breaking the screen.
+
+### Decisions / notes
+
+- Kept the config minimal: only provider, type, and lat/lon are set explicitly; the module defaults already meet the acceptance criteria (glanceable, reliable refresh, graceful failure).
+- `MagicMirror/config/config.js` is git-ignored (vendored install), so this record documents the config decisions for reproducibility.
+- Test artifacts (`/tmp/weather-test`, client scripts) were removed after verification.
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
@@ -213,7 +252,6 @@ These are intentionally left open until implementation or provider research requ
 - Physical display/touchscreen hardware.
 - Flight data provider.
 - Traffic provider.
-- Weather provider.
 - Calendar provider/authentication strategy.
 - Whether/when to introduce Docker.
 - Whether/when a database is justified.
@@ -223,12 +261,17 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.2`.
-2. The current work item is **1.2 — Weather**, status TODO.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.3`.
+2. The current work item is **1.3 — Shared calendar**, status TODO.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). Local server-only run: `cd MagicMirror && nvm use && npm run server` → http://localhost:8080.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. **1.2 requires a weather provider selection.** The sample config already uses the free `openmeteo` provider (no API key required), but with New York coordinates — the household location (America/Toronto area) will need to be set. Stop and ask before selecting a paid or rate-limited provider; keep credentials server-side.
+6. **1.3 requires a calendar provider/authorization decision.** The sample config currently connects to a public US Holidays ICS. The user needs to share:
+   - Which household calendar service they use (Google Calendar, iCloud, CalDAV, etc.)
+   - Any authentication credentials (these go in `.env`, never committed)
+   - The ICS feed URL if available
+   - Number of events to display
+   The built-in `calendar` module supports ICS/CalDAV feeds — prefer using it before writing custom calendar code.
 7. Use `execution-roadmap.md` numbering.
 
 ### When completing work
