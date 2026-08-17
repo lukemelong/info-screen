@@ -513,3 +513,4 @@ All of the above were logged as candidate future-work lines under "Later candida
 3. Record important decisions.
 4. Identify the next logical work item.
 5. Note unresolved questions rather than burying them in implementation details.
+6. Provide a **handoff prompt for the next work item** in the final response (see `AGENTS.md` principle 13): Task / Pre-reads / Hard rules / Environment / What to do / Acceptance criteria / When done — so the user can paste it into the next session without asking.
