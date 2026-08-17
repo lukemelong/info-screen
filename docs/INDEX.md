@@ -21,6 +21,7 @@ This directory is deliberately split so an agent can load only the context relev
 ### User experience
 
 - `ux/information-hierarchy.md` — what belongs on the screen, priority, states, and future interaction.
+- `ux/design-rules.md` — visual/layout rules: type scale, palette, spacing, region conventions, and the checklist for adding a component.
 
 ### Delivery
 

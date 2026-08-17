@@ -375,6 +375,10 @@ The user requested that household addresses be kept private (not committed to a 
 
 The baseline modules are arranged into coherent regions per `docs/ux/information-hierarchy.md`; compliments and newsfeed are disabled as low-value noise. `config/config.js` (repo root, version-controlled) is the canonical layout, `config/custom.css` (repo root) carries the typography/spacing tuning, and `scripts/start-mirror.sh` copies both into the vendored `MagicMirror/` install on every start.
 
+> The durable layout/visual **rules** derivable from this arrangement are recorded in
+> `docs/ux/design-rules.md` so future components stay coherent (superseded/expanded by
+> Phase 3.1's visual system).
+
 ### Position assignments (final)
 
 | Module | Position | Tier | Notes |
@@ -457,6 +461,7 @@ These are intentionally left open until implementation or provider research requ
 8. **1.6 is observation, not implementation.** Do not add modules, features, or speculative layout modes. Record observations; log attractive ideas as future work in the roadmap/backlog.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
+11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.
 
 ### When completing work
 
