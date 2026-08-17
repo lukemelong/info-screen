@@ -1,0 +1,37 @@
+/* MMM-FlightStatus
+ *
+ * Layout consistent with docs/ux/design-rules.md: a Tier-3 conditional strip
+ * in the bottom_bar, using the shared type scale, the palette variables, and
+ * the same gap rhythm as the commute strip. No new sizes/colors/gaps — the
+ * .bright / .dimmed classes are MagicMirror globals that resolve to
+ * --color-text-bright / --color-text-dimmed from config/custom.css.
+ */
+
+/* Horizontal strip, centered, wrapping — mirrors .MMM-Commute .mmm-commute. */
+.MMM-FlightStatus .mmm-flightstatus {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 3.5rem;
+}
+
+/* One compact two-line card per flight. */
+.MMM-FlightStatus .mmm-flightstatus-flight {
+	line-height: 1.4;
+	white-space: nowrap;
+	text-align: center;
+}
+
+/* Main line: identity (flight number · route). "small" on the type scale. */
+.MMM-FlightStatus .mmm-flightstatus-main {
+	font-size: 1rem;
+	color: var(--color-text);
+}
+
+/* State line: secondary by default; .bright segments lead for
+ * attention-worthy states (boarding, enroute, delayed, cancelled). */
+.MMM-FlightStatus .mmm-flightstatus-state {
+	font-size: 0.75rem; /* "xsmall" on the type scale */
+	color: var(--color-text-dimmed);
+}

@@ -50,6 +50,7 @@ The check verifies Node and npm against the required range and exits non-zero on
 - Custom modules live under `modules/` at the repo root (version-controlled).
 - `scripts/start-mirror.sh` copies each directory under `modules/` into the vendored `MagicMirror/modules/` install at startup (leaving third-party modules installed directly in `MagicMirror/modules/` untouched).
 - The first custom module is `modules/MMM-Commute` (see its `README.md` for configuration and API-key setup).
+- `modules/MMM-FlightStatus` (Phase 2) is the flight status module. As of 2.2 it is a **skeleton running on deterministic mock data** (see its `README.md`): it needs no account or key yet, and is included in the dashboard only when `AEROAPI_KEY` or `FLIGHT_STATUS_MOCK=1` is set. The AeroAPI provider integration (2.3) will use `AEROAPI_KEY` server-side only.
 
 ### Formatting / linting / testing
 

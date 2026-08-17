@@ -121,6 +121,33 @@ if (process.env.GOOGLE_MAPS_API_KEY) {
 	});
 }
 
+// Flight status — Tier 3 conditional (Phase 2), skeleton (2.2).
+// Included only when configured:
+//   - AEROAPI_KEY is set (real provider, server-side only — the AeroAPI
+//     integration itself lands in 2.3), or
+//   - FLIGHT_STATUS_MOCK=1 (skeleton review: the node helper serves
+//     deterministic mock flights covering every Phase 2 state, so the
+//     rendering can be reviewed without a FlightAware account/key).
+// Until 2.3 lands, the node helper serves mock data in every configuration;
+// `mock` flips to false automatically once AEROAPI_KEY exists (provider mode).
+if (process.env.AEROAPI_KEY || process.env.FLIGHT_STATUS_MOCK === "1") {
+	modules.push({
+		module: "MMM-FlightStatus",
+		header: "Flights",
+		position: "bottom_bar",
+		config: {
+			timezone: "America/Toronto",
+			mock: !process.env.AEROAPI_KEY, // mock until the provider key exists
+			flights: [
+				// Tracked flights — used by provider mode (2.3+). Mock mode
+				// serves its deterministic state-coverage set instead.
+				{ id: "AC123", origin: "YUL", destination: "YYZ" },
+				{ id: "WS654", origin: "YOW", destination: "YYC" }
+			]
+		}
+	});
+}
+
 // ---- Placeholder modules, disabled for the 1.5 layout --------------- //
 // The compliments module is low-value noise for a glance-first display, and
 // the newsfeed ticker is a placeholder. Both are left in place (disabled) so

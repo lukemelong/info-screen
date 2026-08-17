@@ -62,7 +62,7 @@ this document and the CSS disagree, the CSS is correct — update this document.
   | `top_bar` | Tier 1 anchor (clock). Centered, full width. |
   | `top_left` | Weather current + forecast (Tier 1–2). Left. |
   | `top_right` | Calendar (Tier 2). Right. |
-  | `bottom_bar` | Commute strip (Tier 2). Centered, full width, with a subtle top divider. |
+  | `bottom_bar` | Commute strip (Tier 2) + MMM-FlightStatus (Tier 3 conditional, Phase 2). Centered, full width, with a subtle top divider. |
   | `bottom_left` | updatenotification (only when an update exists). |
   | overlay | alert. |
 - The commute strip lays its rows out horizontally (flex row, `.mmm-commute`), and the bottom

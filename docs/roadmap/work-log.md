@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.2` — `MMM-FlightStatus` module skeleton
+**Current work item:** `2.3` — `Flight provider integration`
 
 **Current status:** TODO
 
-**Next recommended work:** Create the `MMM-FlightStatus` module skeleton per `docs/roadmap/execution-roadmap.md` item 2.2 and `docs/features/phase-2-flight-status.md`: frontend module, Node helper, configuration structure, styles, lifecycle behavior, and a mock/test data path. Provider integration (2.3) and normalization (2.4) come later — the skeleton must leave room for server-side AeroAPI integration (ADR-010). Phase 1 is complete (1.1–1.6, observations captured). Phase 0 items 0.4–0.7 remain DEFERRED pending Ubuntu/Pi infrastructure.
+**Next recommended work:** Connect the FlightAware AeroAPI provider through `modules/MMM-FlightStatus/node_helper.js` per `docs/roadmap/execution-roadmap.md` item 2.3: query the configured flights server-side, keep the key out of browser code (ADR-006/ADR-010), and reply with `FLIGHT_DATA`/`FLIGHT_ERROR`. Note: `AEROAPI_KEY` is already set (non-empty) in the user's `.env`; the 2.2 skeleton deliberately serves mock data until this item lands.
 
 ## Completed
 
@@ -43,6 +43,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.5` — Initial dashboard layout (completed 2026-08-17).
 - [DONE] `1.6` — Baseline household observation (completed 2026-08-17).
 - [DONE] `2.1` — Flight provider research and selection (completed 2026-08-17; decision: FlightAware AeroAPI, Personal tier — see ADR-010).
+- [DONE] `2.2` — `MMM-FlightStatus` module skeleton (completed 2026-08-17; mock-data path + node-helper seams — see the 2.2 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -516,13 +517,131 @@ Research/decision session. All provider facts below were verified against **curr
 - Acceptance criteria met: provider selected with rationale in ADR-010; secrets/account requirements understood (`AEROAPI_KEY`, FlightAware account); no integration code written against any provider.
 - No speculative flight features implemented during research; none warranted backlog entries beyond what Phase 2 already plans (live map is already roadmap 5.5; gate/terminal, boarding state, delay reasoning already in phase-2 doc future-compatibility list).
 
-## Handoff notes
+## Flight status module skeleton — 2.2 record (2026-08-17)
+
+### Outcome
+
+`modules/MMM-FlightStatus/` created — the first Phase 2 custom module:
+`MMM-FlightStatus.js` (client), `node_helper.js` (server-side skeleton),
+`mock-data.js` (deterministic mock set), `MMM-FlightStatus.css`, `README.md`.
+Skeleton only, per the item: no provider calls, no API key handling, no live
+network fetches, no polling/timers (2.7). The module renders deterministic
+**mock data** covering every Phase 2 functional state.
+
+### Files
+
+- **`MMM-FlightStatus.js`** — client module: one compact two-line card per
+  flight (identity line + state line); per-state text mapping driven only by
+  the normalized `status`; `Intl.DateTimeFormat` HH:mm in the configured
+  timezone (24h, matches global `timeFormat`); loading / error /
+  last-good-kept states; MM globals `.bright`/`.dimmed` for emphasis.
+- **`node_helper.js`** — server-side skeleton with the 2.3 seam: serves mock
+  data in every configuration **except** the explicit provider case
+  (`mock: false` AND `AEROAPI_KEY` present), which logs a warning and still
+  serves mock until 2.3 lands. Mock-by-default guarantees no unexpected
+  (paid) AeroAPI usage and keeps the module reviewable without an account.
+- **`mock-data.js`** — deterministic mock set, one flight per internal status.
+  No MagicMirror dependencies, so tests can require it directly; accepts a
+  `now` parameter for full determinism.
+- **`MMM-FlightStatus.css`** — strip layout consistent with
+  `docs/ux/design-rules.md` (same flex-row/gap rhythm as the commute strip;
+  type-scale sizes; palette variables only; no new hex/sizes/gaps).
+- **`README.md`** — config options, env vars, internal state shape, mock data
+  path, failure behavior, and roadmap notes (2.3–2.7).
+
+### Internal flight state shape (the 2.4 normalization contract)
+
+```js
+{
+  id, airline, flightNumber, origin, originName, destination,
+  destinationName, status,            // scheduled|boarding|departed|enroute|
+                                     // delayed|landed|cancelled|unknown
+  scheduledDeparture, scheduledArrival, estimatedDeparture, estimatedArrival,
+  actualDeparture, actualArrival,    // ISO (UTC) or null
+  delayMinutes, gate, terminal, position  // position: {lat,lon} seam for 5.5
+}
+```
+
+Provider terminology never reaches the UI; 2.4 maps AeroAPI fields onto this
+shape mechanically (unmapped statuses → `unknown`).
+
+### Config decisions
+
+- **Inclusion:** the module is added to `config/config.js` only when
+  `process.env.AEROAPI_KEY` is set **or** `FLIGHT_STATUS_MOCK === "1"`
+  (mirrors the calendar/commute conditional pattern). `mock` is set to
+  `!process.env.AEROAPI_KEY`, so it flips off automatically once the key
+  exists. `.env.example` gained `FLIGHT_STATUS_MOCK` (skeleton-review opt-in).
+- **Position: `bottom_bar`** — Tier 3 conditional content alongside/under the
+  commute strip; keeps the top anchor and columns stable; no speculative
+  regions created (consistent with the 1.5 layout decision). Provisional —
+  Phase 3.2's layout rework (per 1.6 observations) may move it.
+- **Note:** the user's real `.env` already contains a **non-empty**
+  `AEROAPI_KEY`. The module therefore appears in prod mode now; the node
+  helper logs a warning and serves mock until 2.3 implements the provider
+  path (no API calls are made by the skeleton).
+- Tracked flights in config are placeholders (`AC123`/`WS654`) used by
+  provider mode (2.3+); mock mode serves its own state-coverage set.
+
+### Mock data path (how to exercise)
+
+1. Set `FLIGHT_STATUS_MOCK=1` in `.env` (or rely on `AEROAPI_KEY` being set).
+2. `npm start` / `npm run dev` → the node helper serves `buildMockFlights()`
+   over the same `FLIGHT_DATA` socket notification the provider path will use.
+3. Coverage: `scheduled` (AC123 YUL→YYZ, gate B12) · `boarding` (WS654,
+   gate C3) · `departed` (AC456) · `enroute` (AC118, ETA + position seam) ·
+   `delayed` (UA712, 47 min, new departure) · `landed` (LH447) ·
+   `cancelled` (AC888) · `unknown` (QF9 — deliberately sparse, proves missing
+   fields don't break layout).
+4. Tests can call `buildMockFlights(fixedNow)` for determinism (roadmap 2.9
+   reuse).
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓
+- `node --check` on `MMM-FlightStatus.js`, `node_helper.js`, `mock-data.js`, `config/config.js` ✓
+- Mock-data shape test (10 assertions): status coverage, unique ids, full
+  field shape, ISO timestamps, determinism under fixed `now`, delayed/enroute/
+  unknown specifics ✓
+- Client render test with DOM stub (18 assertions): loading/error/last-good
+  states, per-state text + `.bright` emphasis, HH:mm timezone formatting,
+  missing-field degradation, socket notification handlers ✓
+- Node helper test with mocked MM globals (7 assertions): lifecycle, mock-by-
+  default in all no-key configs, provider-mode warning stub, reconnect re-serve ✓
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1`, present, mock:true), and
+  **provider** (`AEROAPI_KEY=dummy`, present, mock:false) ✓
+- Full server run (`FLIGHT_STATUS_MOCK=1`, real `.env`): HTTP 200 ✓;
+  `Module helper loaded: MMM-FlightStatus` + `All module helpers loaded` ✓;
+  socket.io round-trip `FLIGHT_DATA` with 8 flights / all statuses for both
+  `mock:true` and the real config (`mock:false` + key → warning + mock) ✓;
+  no errors in the server log ✓; served `/config` contains the module at
+  `bottom_bar` with header "Flights" ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12). Server stopped after
+  validation; port 8080 free.
+
+### Decisions / notes
+
+- **Emphasis policy:** only `boarding`, `enroute`, `delayed`, `cancelled`
+  lead with MM's `.bright`; all other states and detail text stay dimmed
+  (Tier 3 secondary per design rules). Intentional per-state presentation is
+  refined in 2.6/2.8.
+- **Time formatting:** client-side `Intl.DateTimeFormat` (no new dependency),
+  24-hour in the configured household timezone.
+- **Formal lint/test tooling (ESLint/Prettier/Vitest) remains deferred** —
+  validation used ad-hoc scripts consistent with the 1.4 precedent. Candidate:
+  land the tooling as part of 2.9 (flight integration testing).
+- The 1.6 observation backlog was not touched.
+
+
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.2`.
-2. The current work item is **2.2 — `MMM-FlightStatus` module skeleton**, status TODO. 2.1 is DONE: **FlightAware AeroAPI (Personal tier)** selected and recorded as ADR-010 (see the "Flight provider research — 2.1 record" section above and `docs/decisions/architecture-decisions.md`). The user will create the FlightAware account and add `AEROAPI_KEY` to `.env` when 2.3 (provider integration) is reached — **do not block 2.2 on the key**; the skeleton uses mock data. Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.3`.
+2. The current work item is **2.3 — `Flight provider integration`**, status TODO. 2.1 (provider selection: FlightAware AeroAPI Personal — ADR-010) and 2.2 (module skeleton with mock data path) are DONE — see the 2.2 record above. `AEROAPI_KEY` is **already set (non-empty) in the user's `.env`**; the 2.2 skeleton serves mock data until this item lands. Verify the key works with a real query before wiring polling. Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -530,13 +649,13 @@ Research/decision session. All provider facts below were verified against **curr
    - `top_bar`: clock (24h, America/Toronto) — time + date, the Tier 1 anchor
    - `top_left`: weather current (Tier 1), weather forecast (Tier 2, Ottawa, openmeteo)
    - `top_right`: calendar (conditional on ICS_URL, max 10 entries)
-   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; mock until 2.3) — see the 2.2 record
    - `bottom_left`: updatenotification (only renders when an MM update exists)
    - `lower_third` / `bottom_bar`: compliments and newsfeed are **disabled: true** placeholders
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.1). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.3). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.
