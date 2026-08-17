@@ -8,7 +8,7 @@ It renders one line per household member, e.g.:
 ```
 Commute
 Alex · 22 min to Work
-Sarah · 25 min to Work
+Sam · 22 min to Work
 ```
 
 The direction flips automatically at a configured time of day: before
@@ -16,55 +16,84 @@ The direction flips automatically at a configured time of day: before
 
 ## Security
 
-The Google Maps API key is read **server-side** from the `GOOGLE_MAPS_API_KEY`
-environment variable (set in the repo's `.env`). It is never placed in the
-module config and therefore never sent to the browser. See ADR-006.
+- The **Google Maps API key** is read server-side from the `GOOGLE_MAPS_API_KEY`
+  environment variable and is never placed in the module config (→ never sent
+  to the browser). See [ADR-006](../../docs/decisions/architecture-decisions.md).
+- **Commute addresses** (home and work) are also read server-side from
+  environment variables (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`,
+  `COMMUTE_2_WORK_ADDRESS`) — they are never shipped to the client or committed
+  to git.
 
 ## Configuration
 
-The module is defined in the repo's `config/config.js` and is included only
-when `GOOGLE_MAPS_API_KEY` is set in the environment.
+### `.env` (git-ignored, private)
+
+```
+# Required: Google Maps Distance Matrix API key.
+GOOGLE_MAPS_API_KEY=...
+
+# Required: household addresses (quote them — they contain spaces).
+COMMUTE_HOME_ADDRESS="123 Example St, Ottawa, ON"
+COMMUTE_1_WORK_ADDRESS="456 First Work St, Ottawa, ON"
+COMMUTE_2_WORK_ADDRESS="789 Second Work St, Ottawa, ON"
+
+# Optional: display names and direction flip times (24h HH:MM).
+COMMUTE_1_NAME=Alex
+COMMUTE_2_NAME=Sam
+COMMUTE_1_FLIP_TIME=12:00
+COMMUTE_2_FLIP_TIME=12:00
+```
+
+### `config/config.js` (version-controlled, non-private)
 
 ```js
-{
-  module: "MMM-Commute",
-  header: "Commute",
-  position: "bottom_bar",
-  config: {
-    timezone: "America/Toronto",
-    homeAddress: "123 Main St, Ottawa, ON",   // shared home address
-    updateInterval: 10 * 60 * 1000,           // refresh cadence
-    commutes: [
-      {
-        name: process.env.COMMUTE_1_NAME || "Person 1",  // display name
-        workAddress: "456 Work St, Ottawa, ON",
-        flipTime: process.env.COMMUTE_1_FLIP_TIME || "12:00",                     // 24h; after this, show work → home
-        avoidHighways: false
-      },
-      {
-        name: "Sarah",
-        workAddress: "789 Office Blvd, Ottawa, ON",
-        flipTime: process.env.COMMUTE_2_FLIP_TIME || "12:00",
-        avoidHighways: true
-      }
-    ]
-  }
+if (process.env.GOOGLE_MAPS_API_KEY) {
+  modules.push({
+    module: "MMM-Commute",
+    header: "Commute",
+    position: "bottom_bar",
+    config: {
+      timezone: "America/Toronto",
+      updateInterval: 10 * 60 * 1000,           // refresh cadence
+      commutes: [
+        {
+          name: process.env.COMMUTE_1_NAME || "Person 1",  // display name
+          flipTime: process.env.COMMUTE_1_FLIP_TIME || "12:00",                     // 24h; after this, show work → home
+          avoidHighways: false
+        },
+        {
+          name: process.env.COMMUTE_2_NAME || "Person 2",
+          flipTime: process.env.COMMUTE_2_FLIP_TIME || "12:00",
+          avoidHighways: true
+        }
+      ]
+    }
+  });
 }
 ```
 
-### Options
+### Client-config options (in `config/config.js`)
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `timezone` | string | `"America/Toronto"` | IANA timezone used to decide the direction flip |
-| `homeAddress` | string | `""` | Shared origin/destination for the home leg |
 | `updateInterval` | number | `10 * 60 * 1000` | Refresh interval in ms |
 | `commutes[].name` | string | — | Display name |
-| `commutes[].workAddress` | string | — | That person's work address |
 | `commutes[].flipTime` | string | — | `"HH:MM"` (24h) after which the direction reverses |
 | `commutes[].avoidHighways` | boolean | `false` | Request a route that avoids highways |
 | `commutes[].destinationLabel` | string | `"Work"` | Label shown for the morning direction |
 | `commutes[].homeLabel` | string | `"Home"` | Label shown after the flip |
+
+### Private env vars (in `.env`)
+
+| Variable | Description |
+|----------|-------------|
+| `GOOGLE_MAPS_API_KEY` | Google Cloud API key (Distance Matrix API) |
+| `COMMUTE_HOME_ADDRESS` | Shared home address |
+| `COMMUTE_1_WORK_ADDRESS` | Work address for the first commute in `commutes[]` |
+| `COMMUTE_2_WORK_ADDRESS` | Work address for the second commute in `commutes[]` |
+
+Add more `COMMUTE_N_WORK_ADDRESS` vars for additional commutes.
 
 ## Failure behavior
 

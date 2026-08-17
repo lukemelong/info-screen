@@ -10,7 +10,6 @@ Module.register("MMM-Commute", {
 	// config/config.js (user values win).
 	defaults: {
 		timezone: "America/Toronto",
-		homeAddress: "",
 		commutes: [],
 		updateInterval: 10 * 60 * 1000, // every 10 minutes (well within Google's free credit)
 		animationSpeed: 1000

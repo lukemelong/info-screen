@@ -48,14 +48,12 @@ if (process.env.ICS_URL) {
 }
 
 // Traffic / commute — first custom module. Included only when a Google Maps
-// API key is configured. The key is read server-side from the environment
-// (process.env.GOOGLE_MAPS_API_KEY) and is never sent to the browser.
+// API key is configured. The key and addresses are read server-side from the
+// environment and are never sent to the browser.
 //
-// EDIT THE COMMUTE SETTINGS BELOW:
-//   - homeAddress: your shared home address
-//   - Each object in commutes[] has name, workAddress, flipTime (24h HH:MM),
-//     avoidHighways (boolean), and optional destinationLabel / homeLabel.
-//   - When GOOGLE_MAPS_API_KEY is absent, the module is simply omitted.
+// Display names, flip time, and route preferences are configured below.
+// Private household addresses live in .env (see .env.example):
+//   COMMUTE_HOME_ADDRESS, COMMUTE_1_WORK_ADDRESS, COMMUTE_2_WORK_ADDRESS
 if (process.env.GOOGLE_MAPS_API_KEY) {
 	modules.push({
 		module: "MMM-Commute",
@@ -63,22 +61,17 @@ if (process.env.GOOGLE_MAPS_API_KEY) {
 		position: "bottom_bar",
 		config: {
 			timezone: "America/Toronto",
-			// Shared home address — used as the origin in the morning and the
-			// destination after the flip.
-			homeAddress: "", // TODO: e.g. "123 Main St, Ottawa, ON"
 			updateInterval: 10 * 60 * 1000, // 10 minutes (comfortably within free tier)
 			commutes: [
 				{
 					name: process.env.COMMUTE_1_NAME || "Person 1",
-					workAddress: "", // TODO: e.g. "456 Work St, Ottawa, ON"
 					flipTime: process.env.COMMUTE_1_FLIP_TIME || "12:00", // 24h; after this, show work → home
 					avoidHighways: false
 				},
 				{
 					name: process.env.COMMUTE_2_NAME || "Person 2",
-					workAddress: "",
 					flipTime: process.env.COMMUTE_2_FLIP_TIME || "12:00",
-					avoidHighways: false
+					avoidHighways: true
 				}
 			]
 		}

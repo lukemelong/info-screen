@@ -1,8 +1,8 @@
 /* MMM-Commute node_helper
  *
  * Server-side half of the commute module. It is responsible for:
- *   - reading the Google Maps API key from the server environment only
- *     (never sent to the browser, per ADR-006);
+ *   - reading the Google Maps API key and the household addresses from the
+ *     server environment only (never sent to the browser, per ADR-006);
  *   - computing the current direction (home -> work before `flipTime`,
  *     work -> home after) in the household timezone;
  *   - calling the Google Maps Distance Matrix API;
@@ -77,9 +77,13 @@ module.exports = NodeHelper.create({
 			}
 
 			const commutes = this.config?.commutes || [];
+			// Addresses are private household data: read them server-side from
+			// the environment (never shipped to the browser or committed).
+			const homeAddress = process.env.COMMUTE_HOME_ADDRESS || "";
 			const results = [];
-			for (const commute of commutes) {
-				results.push(await this.fetchCommute(commute, apiKey));
+			for (let i = 0; i < commutes.length; i++) {
+				const workAddress = process.env[`COMMUTE_${i + 1}_WORK_ADDRESS`] || "";
+				results.push(await this.fetchCommute(commutes[i], workAddress, homeAddress, apiKey));
 			}
 
 			this.lastData = { commutes: results };
@@ -97,7 +101,7 @@ module.exports = NodeHelper.create({
 	 * returns an object flagged with `error` so the rest of the dashboard is
 	 * unaffected.
 	 */
-	async fetchCommute (commute, apiKey) {
+	async fetchCommute (commute, workAddress, homeAddress, apiKey) {
 		const result = {
 			name: commute.name,
 			destinationLabel: "",
@@ -113,12 +117,12 @@ module.exports = NodeHelper.create({
 		let origin;
 		let destination;
 		if (goingToWork) {
-			origin = this.config.homeAddress;
-			destination = commute.workAddress;
+			origin = homeAddress;
+			destination = workAddress;
 			result.destinationLabel = commute.destinationLabel || "Work";
 		} else {
-			origin = commute.workAddress;
-			destination = this.config.homeAddress;
+			origin = workAddress;
+			destination = homeAddress;
 			result.destinationLabel = commute.homeLabel || "Home";
 		}
 		result.goingToWork = goingToWork;

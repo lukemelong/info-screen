@@ -355,6 +355,19 @@ Prior phases edited `MagicMirror/config/config.js` directly — inside the git-i
 - Formal lint/test tooling remains deferred to Phase 2 (noted in `docs/operations/development-workflow.md`).
 - Real end-to-end "current commute time" validation still requires the user's real `GOOGLE_MAPS_API_KEY` plus real addresses (see handoff notes).
 
+### Address-privacy follow-up (2026-08-17)
+
+The user requested that household addresses be kept private (not committed to a potentially-public GitHub repo). Changes applied:
+
+- Moved addresses from `config/config.js` into `.env` as `COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS` (quoted because they contain spaces).
+- Addresses are now read **server-side only** in `node_helper.js` (via `process.env`), never placed in the client config — so they never reach the browser either.
+- `config/config.js` retains only non-private settings: display names, `flipTime`, `avoidHighways`.
+- `.env.example` updated with quoting guidance and a generic example.
+- **Real end-to-end validation** with the real Google API key and real addresses (values in `.env` only):
+  - Both commutes returned a live ETA ✓
+  - Server: no errors, no warnings, HTTP 200 ✓
+- Handoff notes updated to reflect that addresses are now in .env, not config.js.
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
@@ -385,7 +398,7 @@ These are intentionally left open until implementation or provider research requ
    - `lower_third`: compliments
    - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY), newsfeed
    - `fullscreen_above` / `fullscreen_below`: unused
-7. **Address placeholders** in `config/config.js` (home/work addresses, second commute name) are `""`. The user fills them in when they get their `GOOGLE_MAPS_API_KEY`. See `modules/MMM-Commute/README.md` for Google Cloud key setup coaching.
+7. **Addresses are now in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), not in `config/config.js`. They are read server-side only by the node helper and never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
 8. **1.5 is about arrangement, not new features.** The layout should establish regions informed by `docs/ux/information-hierarchy.md`: Tier 1 (time, weather) prominent; Tier 2 (calendar, commute) normally visible; keep density appropriate for a wall-mounted display. Do not add speculative features or new modules.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the conceptual layout.
 10. Use `execution-roadmap.md` numbering.
