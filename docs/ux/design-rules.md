@@ -50,6 +50,17 @@ this document and the CSS disagree, the CSS is correct — update this document.
 - Use the variables — do not hardcode hex values in components.
 - Lower prominence = dimmer color (MM's `.dimmed` class maps to `--color-text-dimmed`).
   This is the severity/emphasis lever for a glance-first display.
+- **Flight status emphasis (2.6, durable):** the flight module's *attention*
+  states — `boarding`, `enroute`, `delayed`, `cancelled` — lead their state
+  line with MM's `.bright`, and the module renders those state words
+  **bright + bold + uppercase** (`IN FLIGHT`, `DELAYED 47 MIN`, `BOARDING`,
+  `CANCELLED`) via the module-scoped rule
+  `.MMM-FlightStatus .mmm-flightstatus-state .bright` (weight/case are text
+  signals, not new size/color/gap constants). The enroute ETA and the delayed
+  magnitude are part of the bright emphasis; supporting detail (gate, new
+  departure) stays dimmed. *Calm* states — `scheduled` (upcoming),
+  `departed`, `landed` — and the `unknown`/unavailable fallback stay dimmed
+  sentence case. Uppercase is deliberately reserved for attention states.
 
 ### Spacing / layout
 

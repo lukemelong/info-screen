@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.6` — `Flight state presentation`
+**Current work item:** `2.7` — `Refresh and caching behavior`
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.6: give each meaningful flight state (upcoming, boarding, departed, enroute, delayed, landed, cancelled, unavailable/error) an **intentional presentation** — the per-status state lines from 2.2/2.5 are the starting point; 2.6 refines them (and can draw on the `estimatedDeparture`/`delayMinutes`/`position` seams). The 2.5 record below documents the current rendering and its validation.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.7: determine and implement the flight module's **refresh interval, stale-data handling, provider-error handling, rate-limit behavior, and short-lived caching** where useful. Do not introduce a database or shared service solely for this task. The 2.6 record below documents the completed per-state presentation and its validation; the 2.3 record documents the current provider path (one lookup per client init, `lastData` re-sent on reconnect, 20 s timeout, `fetching` guard).
 
 ## Completed
 
@@ -47,6 +47,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `2.3` — Flight provider integration (completed 2026-08-17; AeroAPI lookup server-side, FLIGHT_DATA/FLIGHT_ERROR, minimal mechanical mapping — see the 2.3 record below).
 - [DONE] `2.4` — Normalize flight state (completed 2026-08-17; full status normalization, airline names, delay rule, most-relevant-occurrence pick — see the 2.4 record below).
 - [DONE] `2.5` — Basic flight display (completed 2026-08-17; at-a-glance identity line with airline display name, per-status state lines preserved, missing fields degrade per segment — see the 2.5 record below).
+- [DONE] `2.6` — Flight state presentation (completed 2026-08-17; intentional per-state emphasis within the shared palette/type scale, bold+uppercase attention state words, live flight test — see the 2.6 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -986,11 +987,139 @@ untouched).
   record any change in this log and `docs/ux/design-rules.md` if it becomes
   a durable rule.
 
+## Flight state presentation — 2.6 record (2026-08-17)
+
+### Outcome
+
+Client-only presentation work (roadmap 2.6): each internal flight state now has an
+**intentional presentation** — a deliberate emphasis treatment within the shared
+palette and type scale, replacing the conservative skeleton defaults. The 2.5
+identity line and the per-segment degradation are unchanged; no
+node-helper/provider/config changes (2.4's contract and modes untouched).
+The per-state design follows the feature-doc examples:
+
+| Status | State line (renders as) | Emphasis |
+|---|---|---|
+| `scheduled` (upcoming) | `Departure 17:15 · Gate A12` | dimmed, sentence case — calm; scheduled time first, gate detail |
+| `boarding` | `Boarding · Gate C3` | lead bright — attention; gate dimmed |
+| `departed` | `Departed 07:35` | dimmed — transitional, calm |
+| `enroute` | `In flight · ETA 09:30` | lead + **ETA bright** — in-air attention; the ETA is the number (feature doc: "IN FLIGHT / ETA …") |
+| `delayed` | `Delayed 47 min · New departure 09:47` | magnitude bright — disruption first; new departure dimmed |
+| `landed` | `Landed 07:00` | dimmed — calm completion |
+| `cancelled` | `Cancelled` | bright — terminal attention |
+| `unknown` | `Status unavailable` | dimmed — understandable fallback |
+
+A new **text-level signal** was added (module-scoped CSS, no new
+colors/sizes/gaps): state-line `.bright` segments render **bold + uppercase**,
+so attention words read at a glance — `IN FLIGHT`, `DELAYED 47 MIN`, `BOARDING`,
+`CANCELLED` (matching the feature-doc caps examples). Calm states stay dimmed
+sentence case.
+
+### Files changed
+
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.js`** — `stateParts()`: the
+  enroute ETA segment now carries `"bright"` (was inheriting the dimmed line).
+  Header comment + `stateParts` JSDoc now document the 2.6 per-state
+  presentation policy. No other behavior changed.
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.css`** — new rule
+  `.MMM-FlightStatus .mmm-flightstatus-state .bright { font-weight: 600;
+  text-transform: uppercase; }` (weight/case are text signals, not new
+  size/color/gap constants; the color stays on `--color-text-bright` via MM's
+  global `.bright`). Header comment updated.
+- **`modules/MMM-FlightStatus/README.md`** — Phase 2 status line, a new
+  "State presentation (2.6)" section, and roadmap notes updated.
+- **`docs/ux/design-rules.md`** — the refined emphasis rule recorded as a
+  durable rule (see below).
+
+### Decisions
+
+- **Emphasis policy refined (2.2 → 2.6).** The attention states remain
+  boarding / enroute / delayed / cancelled (bright lead). Refinements:
+  enroute's **ETA joins the bright lead** (the single most useful number for
+  an in-air flight — the feature doc's "IN FLIGHT / ETA 8:12 PM" target); the
+  delayed **magnitude was already inside the bright lead** (`"Delayed 47 min"`
+  is one segment — confirmed and recorded). Calm states (scheduled, departed,
+  landed) and the unknown fallback stay dimmed; supporting detail (gate, new
+  departure) stays dimmed.
+- **Bold + uppercase = the weight/case signal for attention state words.**
+  Module-scoped, palette/type-scale-compliant. Calm states remain sentence
+  case — caps are deliberately reserved for attention (the feature-doc "LANDED"
+  caps example is stylistic; landed is a calm completion in this design).
+- **No layout change.** The two-line card (identity + one state line with
+  ` · ` separators) is kept — one glanceable line per card per design-rules
+  ("prefer one glanceable line over a dense list"). The feature doc's
+  multi-line examples are content-prominence hints (ETA, delay magnitude),
+  not a layout mandate; the countdown/remaining-time content is 2.8.
+- **No new content consumed.** `estimatedDeparture` / `delayMinutes` /
+  `gate` / `terminal` / `position` remain untouched for 2.7/2.8/5.5. The delay
+  magnitude line already existed from 2.2; no ETA-remaining or countdown (2.8).
+- **Error/unavailable state (acceptance criterion):** per-flight unknown
+  renders dimmed `Status unavailable`; module-level failure renders dimmed
+  `Flight status unavailable` — both are understandable to household users
+  ("we track this flight but have no status right now" / "the whole module
+  lost its data"), and MagicMirror stays alive.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓
+- `node --check` on `MMM-FlightStatus.js`, `node_helper.js`, `mock-data.js`,
+  `config/config.js` ✓
+- Ad-hoc client-render test with DOM stub (`/tmp/test-2.6.js`, **87
+  assertions**): segment-level emphasis for all 8 statuses; emphasis policy
+  (boarding/enroute/delayed/cancelled bright, scheduled/departed/landed/
+  unknown dimmed); CSS carries the `.bright` weight/caps rule with no new hex
+  colors and unchanged font-size declarations; 2.5 identityParts regression;
+  per-state missing-field degradation (no time / no gate / no ETA / no delay
+  minutes / negative delay → safe lines, attention lead class preserved);
+  `formatTime`; `getDom` full mock set (enroute both segments bright, delayed
+  magnitude bright, boarding lead bright + gate dimmed, scheduled all-dimmed,
+  sparse QF9 safe); loading/error/last-good-kept; degraded 3-flight strip;
+  socket notification handlers ✓
+- 2.5 regression: `/tmp/test-2.5.js` **64 assertions** ✓; 2.4 regression:
+  `/tmp/test-2.4.js` **50 assertions** ✓
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1` → present, `mock:true`), and
+  **provider** (`AEROAPI_KEY` → present, `mock:false`) ✓; module
+  presence/position/`mock` flag verified per mode ✓
+- Full server run, **mock**: HTTP 200 ✓; `Module helper loaded:
+  MMM-FlightStatus` + `All module helpers loaded` ✓; socket.io round-trip
+  `FLIGHT_DATA` (source `mock`, 8 flights, all statuses) ✓; served `/config/`
+  shows the module at `bottom_bar`, header "Flights", `mock:true` ✓; served
+  client JS/CSS contain the 2.6 changes ✓; no server-log errors ✓
+- Full server run, **provider** (real `.env` key): HTTP 200 ✓; round-trip
+  (source `aeroapi`): **AC123 → Air Canada, scheduled, YYZ→YVR, gate D22**
+  (2.4/2.5 regression ✓) and **WS654 → unknown** (per-ident degrade ✓);
+  served `/config/` `mock:false` ✓; no server-log errors ✓
+- **Second live test:** another real flight round-tripped through the
+  provider (source `aeroapi`) and mapped to the upcoming presentation ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12). The rendered emphasis
+  (brightness, bold/caps state words) needs a human look.
+
+### Notes for 2.7
+
+- **2.7 (Refresh and caching behavior)** is the next item. The helper
+  intentionally has no timers; `lastData` is re-sent on reconnect; the client
+  renders last-good data until a `FLIGHT_ERROR` with nothing on screen.
+  2.7's scope: refresh interval, stale-data handling, provider-error
+  handling, rate-limit behavior, short-lived caching where useful (no
+  database/shared service). The 2.6 presentation is independent of refresh
+  behavior — nothing in 2.7 should change the state lines.
+- The live test confirms the live pipeline for the upcoming state. If the
+  user wants a particular flight on the dashboard permanently, that
+  is a `config/config.js` `flights[]` change — outside 2.6's scope.
+- The module-level error text ("Flight status unavailable") and the loading
+  state are unchanged; 3.6 (error/loading/empty states) is a later Phase 3
+  concern.
+
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.6`.
-2. The current work item is **2.6 — `Flight state presentation`**, status TODO. 2.1–2.5 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), and 2.5 (at-a-glance identity line with airline, per-status state lines) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.6 makes each meaningful state intentionally presented. Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.7`.
+2. The current work item is **2.7 — `Refresh and caching behavior`**, status TODO. 2.1–2.6 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), and 2.6 (intentional per-state presentation incl. the live flight test) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.7 adds polling/caching to the node helper (it intentionally has no timers yet). Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.

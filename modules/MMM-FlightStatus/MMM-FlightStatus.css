@@ -35,3 +35,14 @@
 	font-size: 0.75rem; /* "xsmall" on the type scale */
 	color: var(--color-text-dimmed);
 }
+
+/* Roadmap 2.6: attention state words render bright + bold + uppercase so
+ * the state reads at a glance from the kitchen (IN FLIGHT, DELAYED 47 MIN,
+ * BOARDING, CANCELLED — the feature-doc emphasis). Weight/case are text
+ * signals, not new sizes/colors/gaps; the color stays on the shared
+ * --color-text-bright variable via MM's global .bright class. Calm states
+ * (scheduled/departed/landed, unavailable) remain dimmed sentence case. */
+.MMM-FlightStatus .mmm-flightstatus-state .bright {
+	font-weight: 600;
+	text-transform: uppercase;
+}

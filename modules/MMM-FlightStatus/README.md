@@ -19,13 +19,13 @@ delayed, actual time for departed/landed). Missing fields degrade per
 segment — a flight without an airline simply drops the prefix (e.g.
 `AC123 · YUL → YYZ`) and never breaks layout.
 
-**Phase 2 status (roadmap 2.5):** the module loads and, depending on
+**Phase 2 status (roadmap 2.6):** the module loads and, depending on
 configuration, serves either **live FlightAware AeroAPI data** (provider mode)
 or the deterministic **mock data** set covering every flight state (mock
 mode). Provider responses are fully normalized onto the internal statuses,
-with airline display names and delay reasoning (2.4), and the client renders
-the at-a-glance content (2.5). Intentional per-state presentation is 2.6;
-polling/caching (2.7) is not yet — see "Roadmap notes".
+with airline display names and delay reasoning (2.4); the client renders the
+at-a-glance content (2.5) with an intentional per-state presentation (2.6).
+Polling/caching (2.7) is not yet — see "Roadmap notes".
 
 ## Security
 
@@ -209,6 +209,31 @@ plausible), but the **states are fixed**, making rendering deterministic.
 `mock-data.js` has no MagicMirror dependencies, so tests (e.g. roadmap 2.9)
 can require it directly and can pass a fixed `now` for full determinism.
 
+## State presentation (roadmap 2.6)
+
+Each internal status has an intentional presentation, readable at a glance
+from the kitchen and staying within the shared palette and type scale
+(`docs/ux/design-rules.md` — no new colors/sizes/gaps):
+
+| Status | Renders as (state line) | Emphasis |
+|--------|--------------------------|----------|
+| `scheduled` (upcoming) | `Departure 17:15 · Gate A12` | dimmed, sentence case — calm |
+| `boarding` | `Boarding · Gate C3` | lead **bright** — attention |
+| `departed` | `Departed 07:35` | dimmed — transitional |
+| `enroute` | `In flight · ETA 09:30` | lead + ETA **bright** — attention |
+| `delayed` | `Delayed 47 min · New departure 09:47` | magnitude **bright**, new departure dimmed |
+| `landed` | `Landed 07:00` | dimmed — calm completion |
+| `cancelled` | `Cancelled` | **bright** — terminal attention |
+| `unknown` | `Status unavailable` | dimmed — understandable fallback |
+
+Attention state words (`boarding`, `enroute`, `delayed`, `cancelled`) render
+**bright + bold + uppercase** (`IN FLIGHT`, `DELAYED 47 MIN`, `BOARDING`,
+`CANCELLED`) via the module-scoped rule
+`.MMM-FlightStatus .mmm-flightstatus-state .bright`; calm states stay dimmed
+sentence case. The enroute ETA is emphasized alongside the state word because
+it is the single most useful number for an in-air flight; the delayed
+magnitude is part of the bright lead with the new departure as dimmed detail.
+
 The module-level error path (provider down / no data) is handled by the client
 too: `FLIGHT_ERROR` with no data on screen renders a dimmed
 `Flight status unavailable` — the dashboard never breaks.
@@ -240,8 +265,11 @@ too: `FLIGHT_ERROR` with no data on screen renders a dimmed
   (dimmed prefix), flight number, origin → destination, scheduled time, and
   current state per flight, with missing fields degrading per segment (no
   broken layout — the QF9 sparse case proves the pattern).
-- **2.6** — intentional per-state presentation (the current state lines are
-  the starting point).
+- **2.6 (this session)** — intentional per-state presentation: attention
+  states (boarding/enroute/delayed/cancelled) lead bright + bold + uppercase
+  (the enroute ETA and the delayed magnitude are part of the emphasis); calm
+  states (scheduled/departed/landed) and the unavailable fallback stay dimmed
+  (see "State presentation (roadmap 2.6)" above).
 - **2.7** — refresh interval, stale-data handling, and rate limits (must stay
   well within the AeroAPI Personal free credit — see ADR-010). The helper
   intentionally has no timers yet.

@@ -18,10 +18,18 @@
  * departed / enroute / delayed / landed / cancelled / unknown (roadmap 2.4).
  * Provider-specific terminology never reaches this module.
  *
- * State presentation is intentionally conservative for the skeleton: only
- * the attention-worthy states (boarding, enroute, delayed, cancelled) lead
- * with MM's `.bright`; everything else stays at the secondary/dimmed level
- * per docs/ux/design-rules.md. Presentation refinement is roadmap 2.6/2.8.
+ * State presentation (roadmap 2.6) — intentional per-state emphasis, within
+ * the shared palette and type scale (docs/ux/design-rules.md):
+ *
+ *   - Attention states (boarding, enroute, delayed, cancelled) lead with
+ *     MM's `.bright`; the module CSS renders `.bright` state segments bold
+ *     + uppercase so the state word reads at a glance (IN FLIGHT,
+ *     DELAYED 47 MIN, BOARDING, CANCELLED — matching the feature-doc
+ *     examples). Enroute also renders the ETA bright (the single most
+ *     useful number for an in-air flight).
+ *   - Calm states (scheduled/upcoming, departed, landed) and the
+ *     unavailable fallback stay dimmed and sentence case.
+ *   - Supporting detail (gate, new departure) stays dimmed.
  */
 
 Module.register("MMM-FlightStatus", {
@@ -120,6 +128,14 @@ Module.register("MMM-FlightStatus", {
 	 * `{ text, cls }` where `cls` is "" (inherits the dimmed state line),
 	 * "bright", or "dimmed" (MM globals). Never throws: unknown/missing
 	 * fields degrade to a safe line.
+	 *
+	 * Roadmap 2.6 per-state presentation: attention states lead with
+	 * `.bright` (boarding, enroute, delayed, cancelled — rendered bold +
+	 * uppercase by MMM-FlightStatus.css); enroute also emphasizes the ETA
+	 * (the feature-doc target: "IN FLIGHT / ETA …"); delayed emphasizes the
+	 * delay magnitude with the new departure as dimmed detail. Calm states
+	 * (scheduled, departed, landed) and the unavailable fallback stay
+	 * dimmed.
 	 */
 	stateParts (flight) {
 		const status = flight.status || "unknown";
@@ -148,7 +164,9 @@ Module.register("MMM-FlightStatus", {
 			case "enroute": {
 				push("In flight", "bright");
 				const eta = this.formatTime(flight.estimatedArrival || flight.scheduledArrival);
-				if (eta) push(`ETA ${eta}`);
+				// Roadmap 2.6: the ETA is the single most useful number for
+				// an in-air flight — emphasize it alongside the state word.
+				if (eta) push(`ETA ${eta}`, "bright");
 				break;
 			}
 			case "delayed": {
