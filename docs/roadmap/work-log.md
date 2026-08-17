@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.3` — `Flight provider integration`
+**Current work item:** `2.4` — `Normalize flight state`
 
 **Current status:** TODO
 
-**Next recommended work:** Connect the FlightAware AeroAPI provider through `modules/MMM-FlightStatus/node_helper.js` per `docs/roadmap/execution-roadmap.md` item 2.3: query the configured flights server-side, keep the key out of browser code (ADR-006/ADR-010), and reply with `FLIGHT_DATA`/`FLIGHT_ERROR`. Note: `AEROAPI_KEY` is already set (non-empty) in the user's `.env`; the 2.2 skeleton deliberately serves mock data until this item lands.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.4: replace the minimal mechanical mapping in `modules/MMM-FlightStatus/node_helper.js` (`mapStatus`) with full normalization — translate every AeroAPI status (Boarding, Departed, EnRoute, Landed, Arrived / …, Delayed…) onto the internal statuses (scheduled/boarding/departed/enroute/delayed/landed/cancelled/unknown), add airline display names, and refine delay reasoning. The 2.3 record below documents the verified provider response shape and the decisions 2.4 must build on.
 
 ## Completed
 
@@ -44,6 +44,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.6` — Baseline household observation (completed 2026-08-17).
 - [DONE] `2.1` — Flight provider research and selection (completed 2026-08-17; decision: FlightAware AeroAPI, Personal tier — see ADR-010).
 - [DONE] `2.2` — `MMM-FlightStatus` module skeleton (completed 2026-08-17; mock-data path + node-helper seams — see the 2.2 record below).
+- [DONE] `2.3` — Flight provider integration (completed 2026-08-17; AeroAPI lookup server-side, FLIGHT_DATA/FLIGHT_ERROR, minimal mechanical mapping — see the 2.3 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -635,13 +636,117 @@ shape mechanically (unmapped statuses → `unknown`).
   land the tooling as part of 2.9 (flight integration testing).
 - The 1.6 observation backlog was not touched.
 
+## Flight provider integration — 2.3 record (2026-08-17)
 
+### Outcome
+
+`modules/MMM-FlightStatus/node_helper.js` now has a live **AeroAPI provider
+path**: when the module config has `mock: false` and `AEROAPI_KEY` is set, the
+helper queries `GET /flights/{ident}` server-side for every configured flight
+once per `INIT_FLIGHT_STATUS` (no timers — polling is 2.7), maps the responses
+onto the stable internal shape, and replies `FLIGHT_DATA`. Fetch-level
+failures (invalid key, rate limit, provider 5xx, network error, timeout) send
+`FLIGHT_ERROR` and keep the last-good payload; an ident with no provider data
+degrades to a sparse `unknown` flight (the QF9-proven shape). The mock branch
+is untouched. Client and config are unchanged (client config remains exactly
+as the 2.2 record describes).
+
+### Verified AeroAPI response shape (live queries, 2026-08-17)
+
+- `GET /flights/{ident}` accepts **IATA or ICAO idents** (`AC123`, `ACA123` both → HTTP 200). Config idents are used as-is.
+- Response: `{ "flights": [...], "num_pages": 1, "links": null }`; up to 15
+  records = one result set ($0.005, Personal tier).
+- **Ordering: `scheduled_out` descending** — `flights[0]` is the next/current
+  occurrence of the flight number. Provider mode uses `flights[0]`.
+- Unknown/never-heard-of ident (e.g. `WS654`, `ZZ9999`) → **HTTP 200 with an
+  empty `flights: []`** — NOT a 404.
+- Invalid key → **HTTP 401** with `{title: "Invalid API key", reason:
+  "INVALID_API_KEY", ...}`. 403/429/5xx also throw; message includes a short
+  hint (never the key).
+- Record fields consumed (mapped onto the internal shape): `fa_flight_id`,
+  `ident_iata`/`ident`, `operator_iata`/`operator`, `origin.code_iata` +
+  `origin.name`, `destination.*`, `scheduled_out`/`estimated_out`/`actual_out`
+  (departure gate times), `scheduled_in`/`estimated_in`/`actual_in` (arrival
+  gate times), `departure_delay`/`arrival_delay` (**seconds** → internal
+  shape is minutes), `gate_origin`, `terminal_origin`, `status` text,
+  `cancelled`/`diverted` booleans. Live status texts observed: `Scheduled`,
+  `Arrived / Gate Arrival`, `Arrived / Delayed`; the 2.2/2.4 contract needs
+  the full enumeration verified against a live flight in each state during 2.4.
+- The FlightAware portal docs are JS-rendered/auth-gated; live responses were
+  treated as authoritative per AGENTS.md principle 6.
+
+### Decisions
+
+- **Minimal mechanical mapping now, full normalization in 2.4.** `mapStatus`
+  only maps the `cancelled` flag → `cancelled` and the `Scheduled` text →
+  `scheduled`; every other provider status degrades to `unknown` until 2.4.
+  All mechanical fields (times, codes, names, gate, terminal, delay seconds →
+  minutes) map now.
+- **Batch-level vs per-ident failure split:** a thrown fetch error (401/403/
+  429/5xx/network/timeout) is batch-level → `FLIGHT_ERROR` + last-good kept;
+  HTTP 200 with an empty `flights[]` is per-ident → degraded `unknown` flight
+  (per-ident success/failure isolation). Rationale: 401 invalid-key is a
+  module-wide condition and must surface as `FLIGHT_ERROR` (per acceptance
+  criteria), while a never-heard-of ident is ordinary per-flight noise.
+- **`flights[0]` is the "next/current occurrence".** Choosing the most
+  relevant record (e.g. nearest to now vs. next scheduled) is a 2.4
+  normalization concern; the documented first-record rule is enough for basic
+  lookup.
+- **Fetch safety net:** 20 s `AbortSignal.timeout` per request; `fetching`
+  guard prevents overlapping fetches on reconnect; `lastData` re-sent on
+  re-`INIT`. All stay far below AeroAPI's 10 result sets/min.
+- **Airline name:** minimal mapping uses `operator_iata` (`AC`); display
+  names ("Air Canada") are a 2.4 concern (the client doesn't consume
+  `airline` yet).
+- The module's 2.2 client-render behavior is unchanged; visual review remains
+  human-only (AGENTS.md principle 12).
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓
+- `node --check` on `node_helper.js`, `mock-data.js`, `MMM-FlightStatus.js` ✓
+- Ad-hoc unit tests with mocked fetch (11 assertions): success mapping
+  (fields, delay 1680s → 28 min, header `x-apikey` server-side), empty
+  `flights[]` → degraded unknown, HTTP 401 → FLIGHT_ERROR + last-good kept,
+  HTTP 500 → FLIGHT_ERROR, network failure → FLIGHT_ERROR (no throw escapes),
+  unmapped `EnRoute` → unknown, `cancelled` flag → cancelled, mock branch
+  untouched (mock:true and no-key), reconnect re-sends lastData + refetches,
+  fetching guard (no double fetch) ✓
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1`), **provider** (`AEROAPI_KEY=
+  dummy`), and **prod** (real `.env`) ✓
+- Full server run, real key (Phase A): HTTP 200 ✓; socket.io round-trip
+  (`/MMM-FlightStatus` namespace, `INIT_FLIGHT_STATUS` →
+  `FLIGHT_DATA`, source `aeroapi`) with 2 flights: **AC123 mapped from live
+  data** (YYZ→YVR, status scheduled, scheduled 2026-08-19 22:30Z, fa_flight_id
+  retained) and **WS654 degraded to unknown** (ident has no provider data) ✓;
+  no server-log errors ✓
+- Full server run, bad key (Phase B): HTTP 200 (dashboard alive) ✓;
+  round-trip → `FLIGHT_ERROR` "AeroAPI HTTP 401 — invalid or unauthorized
+  API key" ✓
+- Server stopped after validation; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12).
+
+### Notes for 2.4
+
+- Verify the full status-text enumeration against live flights in each state
+  (boarding/enroute/departed/landed/delayed/diverted) and map them onto the
+  internal statuses; decide how `Arrived / Gate Arrival` vs
+  `Arrived / Delayed` map to `landed` (delay flags may need to stay
+  visible).
+- Decide the "most relevant occurrence" rule (next scheduled vs nearest to
+  now) — provider mode currently takes `flights[0]`.
+- Airline display names; whether `delayMinutes` should prefer
+  `departure_delay` vs estimated−scheduled difference when both exist.
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.3`.
-2. The current work item is **2.3 — `Flight provider integration`**, status TODO. 2.1 (provider selection: FlightAware AeroAPI Personal — ADR-010) and 2.2 (module skeleton with mock data path) are DONE — see the 2.2 record above. `AEROAPI_KEY` is **already set (non-empty) in the user's `.env`**; the 2.2 skeleton serves mock data until this item lands. Verify the key works with a real query before wiring polling. Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.4`.
+2. The current work item is **2.4 — `Normalize flight state`**, status TODO. 2.1–2.3 are DONE — see the 2.2 (skeleton/mock contract) and 2.3 (provider integration + verified AeroAPI response shape) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.4 replaces the minimal `mapStatus` mechanical mapping with full normalization (statuses, airline names, delay reasoning). Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -649,7 +754,7 @@ shape mechanically (unmapped statuses → `unknown`).
    - `top_bar`: clock (24h, America/Toronto) — time + date, the Tier 1 anchor
    - `top_left`: weather current (Tier 1), weather forecast (Tier 2, Ottawa, openmeteo)
    - `top_right`: calendar (conditional on ICS_URL, max 10 entries)
-   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; mock until 2.3) — see the 2.2 record
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; live provider mode when `mock:false` + key, mock otherwise) — see the 2.2/2.3 records
    - `bottom_left`: updatenotification (only renders when an MM update exists)
    - `lower_third` / `bottom_bar`: compliments and newsfeed are **disabled: true** placeholders
    - `fullscreen_above` / `fullscreen_below`: unused
