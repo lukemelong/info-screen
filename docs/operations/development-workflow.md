@@ -102,6 +102,12 @@ MagicMirror's own `npm start` (run inside `MagicMirror/`) launches the Electron 
 - `npm run config:check` — validates `config/config.js`.
 - `npm run server`, then open `http://localhost:8080` (or `curl` it): expect HTTP 200 and `<title>MagicMirror²</title>`. Module markup is injected client-side by `js/main.js`.
 
+### Visual/UX validation is human-only
+
+- **Agents cannot view or process images.** Do not attempt screenshot-based verification of the rendered dashboard (headless browser captures, image analysis, etc.) — it is not a supported capability and will stall the session.
+- Front-end/layout verification is limited to what is checkable without rendering: config validity, module presence/order per environment, served resources, and CSS/region selectors.
+- **The rendered look of the dashboard is reviewed by a human** (the user) at `http://localhost:8080`. A front-end change is not complete on agent verification alone; leave the server in a state the user can look at, and say explicitly what needs human review.
+
 ### Notes
 
 - Default config binds `localhost:8080` with IP whitelist `127.0.0.1` / `::1`. LAN/server-only binding is configured in Phase 0.4.

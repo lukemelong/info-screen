@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.5` — Initial dashboard layout
+**Current work item:** `1.6` — Baseline household observation
 
 **Current status:** TODO
 
-**Next recommended work:** Arrange the baseline modules (clock, weather, calendar, commute, newsfeed, compliments) into a coherent screen using the information-hierarchy regions; primary information must remain readable from normal kitchen viewing distance.
+**Next recommended work:** Use the dashboard on the kitchen display for real observation; record what is ignored, too prominent, missing, or distracting (see `docs/roadmap/execution-roadmap.md` item 1.6). This is a human-in-the-loop task: the user reviews the rendered dashboard (agents cannot view images) and the agent records observations as future work. Do not implement speculative features from observations.
 
 ## Completed
 
@@ -40,6 +40,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.2` — Weather (completed 2026-08-16).
 - [DONE] `1.3` — Shared calendar (completed 2026-08-16).
 - [DONE] `1.4` — Initial traffic/commute (completed 2026-08-17).
+- [DONE] `1.5` — Initial dashboard layout (completed 2026-08-17).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -368,7 +369,58 @@ The user requested that household addresses be kept private (not committed to a 
   - Server: no errors, no warnings, HTTP 200 ✓
 - Handoff notes updated to reflect that addresses are now in .env, not config.js.
 
-## Pending decisions
+## Layout — 1.5 record (2026-08-17)
+
+### Outcome
+
+The baseline modules are arranged into coherent regions per `docs/ux/information-hierarchy.md`; compliments and newsfeed are disabled as low-value noise. `config/config.js` (repo root, version-controlled) is the canonical layout, `config/custom.css` (repo root) carries the typography/spacing tuning, and `scripts/start-mirror.sh` copies both into the vendored `MagicMirror/` install on every start.
+
+### Position assignments (final)
+
+| Module | Position | Tier | Notes |
+|--------|----------|------|-------|
+| clock | `top_bar` | 1 | Time (large) + date, centered full-width — the screen's anchor |
+| weather (current) | `top_left` | 1 | Headerless; big temperature leads |
+| weather (forecast) | `top_left` | 2 | Header "Forecast" |
+| calendar | `top_right` | 2 | Header "Calendar"; conditional on `ICS_URL` |
+| MMM-Commute | `bottom_bar` | 2 | Horizontal strip; conditional on `GOOGLE_MAPS_API_KEY` |
+| updatenotification | `bottom_left` | — | Only renders when an MM update exists |
+| alert | overlay | — | No position; renders its own overlay |
+| compliments | `lower_third` | — | **disabled: true** (placeholder, kept for later re-enable) |
+| newsfeed | `bottom_bar` | — | **disabled: true** (placeholder ticker, kept for later re-enable) |
+
+This matches the feature-doc conceptual layout (TIME top-center; WEATHER left; CALENDAR right; TRAFFIC bottom; flight/alert region deliberately not built — arrangement only, no speculative regions).
+
+### CSS decisions (`config/custom.css`, copied to `MagicMirror/config/custom.css` by the start script)
+
+- `--font-size: 26px` on `:root` — raises the base type ~30% over the 20px MM default; because `html { font-size: var(--font-size) }`, all rem-based module sizes scale with it. Tuned for a wall-mounted screen viewed from ~2–3 m.
+- Softer, higher-contrast palette: `--color-text: #d4d4d4`, dimmed `#8a8a8a`, bright `#ffffff`, black background.
+- Slightly tighter page gutters (`48/56/40/56px`) and module gap `32px`.
+- Clock: `.module.clock .digital { flex-direction: column-reverse }` puts time above date (DOM order is date-then-time); `.module.clock .time { font-size: 4.5rem; line-height: 1; letter-spacing: -1px }` makes the time the dominant element (~117px at 26px base).
+- `.region.top.left, .region.top.right { margin-top: 28px }` — breathing room below the top bar.
+- Commute strip: `.MMM-Commute .mmm-commute { flex-direction: row; justify-content: center; gap: 3.5rem }` — rows side by side as one glanceable bottom band.
+- `.region.bottom.bar:has(.module) { border-top: 1px solid rgba(255,255,255,0.12); padding-top: 18px }` — subtle divider above the bottom band; the `:has()` means it only appears when the band actually has content (commute present), so dev mode without secrets doesn't show a stray rule.
+
+### Robustness for conditional modules
+
+- No secrets set (dev mode): the layout is clock (top_bar) + weather column (top_left) + update notice (bottom_left) — no empty regions, no collapsing layout.
+- Secrets set (prod): calendar (top_right) and commute (bottom_bar) appear in their reserved regions. Verified by loading `config/config.js` under both env conditions (module lists differ only by the two conditional modules).
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 + npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓; `node --check config/config.js` ✓
+- `npm run config:check` (MagicMirror, after syncing canonical config) → no syntax errors, module structure valid ✓
+- Deterministic module-inclusion test (node snippet, both env conditions) → dev: no calendar/commute; prod: calendar + commute present; all other modules stable ✓
+- Full server run via `npm start` (prod, real `.env`): weather, calendar, and MMM-Commute node helpers all loaded; "All module helpers loaded"; "Ready to go"; HTTP 200 ✓
+- CSS selectors verified against the actual vendored module DOM (`defaultmodules/clock/clock.js` classes, `MMM-Commute.js` `mmm-commute` wrapper/rows, `css/main.css` region classes and `html { font-size: var(--font-size) }` scaling) ✓
+- **Visual rendering NOT agent-verified** — per the new rule, the rendered look is human review only. Server stopped for clean handoff; user runs `npm start` (or `npm run dev`) and opens `http://localhost:8080`.
+
+### Process fixes applied this session (durable)
+
+1. **Agents cannot view or process images.** Screenshot-based validation of the rendered dashboard is not a supported capability and previously stalled sessions. Recorded in `AGENTS.md` (execution principle 12), `docs/operations/development-workflow.md` ("Visual/UX validation is human-only"), and the handoff notes below. Front-end changes are reviewed by a human; agents verify only what is checkable without rendering.
+2. **`npm start`/`npm run dev` fix:** `scripts/start-mirror.sh` now runs `unset npm_config_prefix` before sourcing nvm. When the parent shell has `npm_config_prefix` set (common on macOS with Homebrew-installed npm), nvm aborts and the start script dies before starting the server. This previously forced a workaround of launching `node ./serveronly` directly (leaving a stale server behind — one such leftover was found running from the prior session and was stopped).
+3. Previous session's stale `node ./serveronly` process (started 2026-08-17 ~02:03) was killed; port 8080 left free.
 
 These are intentionally left open until implementation or provider research requires them:
 
@@ -386,22 +438,25 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.5`.
-2. The current work item is **1.5 — Initial dashboard layout**, status TODO.
-3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script now also **syncs custom modules** from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
+0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.6`.
+2. The current work item is **1.6 — Baseline household observation**, status TODO. It is a **human-in-the-loop** task: the user observes the real dashboard and the agent records observations (ignored info, too-prominent info, missing info, distracting info, expected interactions) as future work in the roadmap/backlog. Do not implement speculative features from observations.
+3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
-5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`.
-6. **Current module positions:**
-   - `top_left`: clock (24h, America/Toronto), calendar (conditional on ICS_URL, max 10 entries)
-   - `top_right`: weather current, weather forecast (Ottawa, openmeteo)
-   - `top_bar`: updatenotification
-   - `lower_third`: compliments
-   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY), newsfeed
+5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
+6. **Current module positions (1.5 layout — see the 1.5 record above):**
+   - `top_bar`: clock (24h, America/Toronto) — time + date, the Tier 1 anchor
+   - `top_left`: weather current (Tier 1), weather forecast (Tier 2, Ottawa, openmeteo)
+   - `top_right`: calendar (conditional on ICS_URL, max 10 entries)
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip
+   - `bottom_left`: updatenotification (only renders when an MM update exists)
+   - `lower_third` / `bottom_bar`: compliments and newsfeed are **disabled: true** placeholders
    - `fullscreen_above` / `fullscreen_below`: unused
-7. **Addresses are now in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), not in `config/config.js`. They are read server-side only by the node helper and never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **1.5 is about arrangement, not new features.** The layout should establish regions informed by `docs/ux/information-hierarchy.md`: Tier 1 (time, weather) prominent; Tier 2 (calendar, commute) normally visible; keep density appropriate for a wall-mounted display. Do not add speculative features or new modules.
-9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the conceptual layout.
-10. Use `execution-roadmap.md` numbering.
+   - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
+7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
+8. **1.6 is observation, not implementation.** Do not add modules, features, or speculative layout modes. Record observations; log attractive ideas as future work in the roadmap/backlog.
+9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
+10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 
 ### When completing work
 

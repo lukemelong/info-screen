@@ -4,8 +4,8 @@
 #
 # Flow:
 #   1. Load secrets from .env (git-ignored) into the environment.
-#   2. Copy the canonical config (config/config.js) into the vendored
-#      MagicMirror install.
+#   2. Copy the canonical config (config/config.js) and custom styles
+#      (config/custom.css) into the vendored MagicMirror install.
 #   3. Sync custom modules (modules/) into MagicMirror/modules/.
 #   4. Activate the pinned Node version and start MagicMirror.
 #
@@ -42,7 +42,7 @@ if [[ "${MODE}" != "dev" && -z "${ICS_URL:-}" ]]; then
 	exit 1
 fi
 
-# 2. Copy canonical config into the vendored MagicMirror install.
+# 2. Copy canonical config and custom styles into the vendored install.
 CONFIG_SRC="${REPO_ROOT}/config/config.js"
 CONFIG_DST="${REPO_ROOT}/MagicMirror/config/config.js"
 if [[ ! -f "${CONFIG_SRC}" ]]; then
@@ -50,6 +50,14 @@ if [[ ! -f "${CONFIG_SRC}" ]]; then
 	exit 1
 fi
 cp "${CONFIG_SRC}" "${CONFIG_DST}"
+
+CUSTOM_CSS_SRC="${REPO_ROOT}/config/custom.css"
+CUSTOM_CSS_DST="${REPO_ROOT}/MagicMirror/config/custom.css"
+if [[ ! -f "${CUSTOM_CSS_SRC}" ]]; then
+	echo "ERROR: ${CUSTOM_CSS_SRC} not found." >&2
+	exit 1
+fi
+cp "${CUSTOM_CSS_SRC}" "${CUSTOM_CSS_DST}"
 
 # 3. Sync custom modules from the repo into the vendored MagicMirror install.
 #    Only directories under modules/ are copied, so third-party modules placed
@@ -67,6 +75,9 @@ if [[ -d "${MODULES_SRC}" ]]; then
 fi
 
 # 4. Activate pinned Node version (see .nvmrc) and start the server.
+#    nvm aborts if npm_config_prefix is set (common on macOS when the system
+#    npm is installed via Homebrew); it is not needed for running the server.
+unset npm_config_prefix 2>/dev/null || true
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
 	# shellcheck disable=SC1091

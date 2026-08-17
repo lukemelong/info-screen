@@ -58,6 +58,7 @@ Do not narrow the product to a "smart mirror" or to a fixed list of modules.
 9. **Do not ask for confirmation on routine implementation details** when the docs already define the direction.
 10. **Verify current external behavior.** MagicMirror², Raspberry Pi OS, Node.js, providers, and external APIs can change. Use current primary documentation before relying on version-specific facts.
 11. **Leave the repository better than found.** Update tests, documentation, and work tracking when behavior changes.
+12. **Agents cannot view or process images.** Do **not** use screenshots, screenshot capture, or computer-vision of rendered pages as a validation step for front-end changes. It will fail. Rely on config-level checks, served-resource checks, and deterministic module/DOM verification (e.g. module order, region classes, CSS selectors, config output). All **visual** validation of front-end changes is done by **human review** of the rendered dashboard. Front-end changes are not `DONE` purely on agent verification alone.
 
 ## Definition of done
 

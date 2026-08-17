@@ -8,33 +8,76 @@
  *   - `process.env.VAR` can also be read directly (e.g. for conditionals).
  * Put real values in `.env` (git-ignored); see `.env.example` for the list.
  *
- * The calendar module is included only when `ICS_URL` is set. This prevents a
- * stuck "Loading…" state when running without a household calendar (dev mode).
+ * Layout (1.5) follows docs/ux/information-hierarchy.md:
+ *   - top_bar  -> clock (time + date) — the Tier 1 anchor.
+ *   - top_left -> current weather (Tier 1) + short forecast (Tier 2).
+ *   - top_right-> shared calendar (Tier 2).
+ *   - bottom_bar -> commute summary (Tier 2, secondary but glanceable).
+ *
+ * The calendar is included only when `ICS_URL` is set, and the commute module
+ * only when `GOOGLE_MAPS_API_KEY` is set. This keeps dev mode (no secrets)
+ * from rendering stuck/empty conditional modules, and the layout is designed
+ * to remain stable when either is absent.
  */
 const modules = [
+	// Full-screen notification overlay. No position: the alert module renders
+	// its own overlay above the regions.
 	{
 		module: "alert"
 	},
-	{
-		module: "updatenotification",
-		position: "top_bar"
-	},
+
+	// ---- Top anchor: time and date -------------------------------- //
 	{
 		module: "clock",
-		position: "top_left",
+		position: "top_bar",
 		config: {
 			timezone: "America/Toronto",
 			displaySeconds: false
 		}
+	},
+
+	// ---- Left column: weather -------------------------------------- //
+	// Current conditions (Tier 1). Headerless so the big temperature leads;
+	// the forecast below carries the column's label.
+	{
+		module: "weather",
+		position: "top_left",
+		config: {
+			weatherProvider: "openmeteo",
+			type: "current",
+			lat: 45.421532,
+			lon: -75.697189,
+			appendLocationNameToHeader: false
+		}
+	},
+	// Short forecast (Tier 2).
+	{
+		module: "weather",
+		position: "top_left",
+		header: "Forecast",
+		config: {
+			weatherProvider: "openmeteo",
+			type: "forecast",
+			lat: 45.421532,
+			lon: -75.697189
+		}
+	},
+
+	// Update notice kept out of the main flow (bottom-left corner); it only
+	// renders when MagicMirror itself has an available update.
+	{
+		module: "updatenotification",
+		position: "bottom_left"
 	}
 ];
 
-// Shared household calendar — included only when a feed URL is configured.
+// Shared household calendar (Tier 2) — included only when a feed URL is
+// configured.
 if (process.env.ICS_URL) {
 	modules.push({
 		module: "calendar",
 		header: "Calendar",
-		position: "top_left",
+		position: "top_right",
 		config: {
 			maximumEntries: 10,
 			calendars: [
@@ -47,9 +90,9 @@ if (process.env.ICS_URL) {
 	});
 }
 
-// Traffic / commute — first custom module. Included only when a Google Maps
-// API key is configured. The key and addresses are read server-side from the
-// environment and are never sent to the browser.
+// Traffic / commute — first custom module (Tier 2). Included only when a
+// Google Maps API key is configured. The key and addresses are read
+// server-side from the environment and are never sent to the browser.
 //
 // Display names, flip time, and route preferences are configured below.
 // Private household addresses live in .env (see .env.example):
@@ -78,34 +121,19 @@ if (process.env.GOOGLE_MAPS_API_KEY) {
 	});
 }
 
+// ---- Placeholder modules, disabled for the 1.5 layout --------------- //
+// The compliments module is low-value noise for a glance-first display, and
+// the newsfeed ticker is a placeholder. Both are left in place (disabled) so
+// they can be re-enabled later without re-deriving their config.
 modules.push(
 	{
 		module: "compliments",
+		disabled: true,
 		position: "lower_third"
 	},
 	{
-		module: "weather",
-		position: "top_right",
-		config: {
-			weatherProvider: "openmeteo",
-			type: "current",
-			lat: 45.421532,
-			lon: -75.697189
-		}
-	},
-	{
-		module: "weather",
-		position: "top_right",
-		header: "Weather Forecast",
-		config: {
-			weatherProvider: "openmeteo",
-			type: "forecast",
-			lat: 45.421532,
-			lon: -75.697189
-		}
-	},
-	{
 		module: "newsfeed",
+		disabled: true,
 		position: "bottom_bar",
 		config: {
 			feeds: [

@@ -1,0 +1,77 @@
+/* Kitchen Dashboard — custom layout and typography
+ *
+ * Establishes the 1.5 layout (see docs/features/phase-1-baseline-dashboard.md
+ * and docs/ux/information-hierarchy.md):
+ *
+ *   - Time/date anchored at the top center (top_bar).
+ *   - Current weather + short forecast on the left (top_left).
+ *   - Calendar on the right (top_right).
+ *   - Commute strip across the bottom (bottom_bar).
+ *
+ * Tuned for a wall-mounted screen viewed from ~2–3 m: larger type, higher
+ * contrast, and clear regional separation rather than a dense widget grid.
+ *
+ * This file is copied into MagicMirror/config/custom.css by
+ * scripts/start-mirror.sh and is loaded after all module styles, so it
+ * overrides the defaults.
+ */
+
+:root {
+	/* Larger base type — MagicMirror's rem-based sizes scale from this. */
+	--font-size: 26px;
+
+	/* Softer, higher-contrast palette for a dark kitchen screen. */
+	--color-text: #d4d4d4;
+	--color-text-dimmed: #8a8a8a;
+	--color-text-bright: #ffffff;
+	--color-background: #000000;
+
+	/* Roomier page margins. */
+	--gap-body-top: 48px;
+	--gap-body-right: 56px;
+	--gap-body-bottom: 40px;
+	--gap-body-left: 56px;
+
+	/* A little more space between stacked modules. */
+	--gap-modules: 32px;
+}
+
+/* --- Time anchor ------------------------------------------------------- */
+
+/* The clock module renders date before time; reverse so the time leads. */
+.module.clock .digital {
+	flex-direction: column-reverse;
+}
+
+/* Make the time the single most prominent element on screen. */
+.module.clock .time {
+	font-size: 4.5rem;
+	line-height: 1;
+	letter-spacing: -1px;
+}
+
+/* --- Middle band: weather (left) and calendar (right) ------------------ */
+
+/* Drop the left/right columns below the clock with a little breathing room. */
+.region.top.left,
+.region.top.right {
+	margin-top: 28px;
+}
+
+/* --- Bottom band: commute ---------------------------------------------- */
+
+/* Lay commute rows side by side as one glanceable strip. */
+.MMM-Commute .mmm-commute {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 3.5rem;
+}
+
+/* Subtle rule above the bottom band, only when it actually has content
+ * (i.e. the commute module is present — dev mode may omit it). */
+.region.bottom.bar:has(.module) {
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+	padding-top: 18px;
+}
