@@ -87,3 +87,36 @@ This is the durable record of decisions that should not be casually reversed by 
 **Decision:** Version 1 is read-only, but the architecture must preserve future touch interaction.
 
 **Rationale:** Touch is a likely high-value extension and should not be blocked by the foundational architecture.
+
+## ADR-010 — FlightAware AeroAPI is the flight data provider
+
+**Status:** Accepted
+
+**Decision:** Use FlightAware AeroAPI (Personal tier) as the flight data provider for the Phase 2 flight status feature (roadmap 2.2–2.9).
+
+**Rationale:**
+
+- It is the only evaluated provider that offers, in one API, everything the Phase 2 feature document requires: reliable global flight status data (scheduled/boarding/departed/enroute/delayed/landed/cancelled), ETA/delay information, gate/terminal, origin/destination, and live position (`/position`, `/track`) for the future live-map option (roadmap 5.5).
+- Personal tier is usage-based with **up to $5/month free credit**; a flight-status query (`GET /flights/{ident}`) costs **$0.005 per result set** (one set = 15 records; a single flight = 1 set), so the free credit covers ~1,000 status calls/month. Household travel patterns — a few flights, polled only when travel is imminent/active — stay far below this. User confirmed a conservative refresh cadence.
+- Licensing fits a household: the Personal tier explicitly permits storage/distribution of derivative works for **personal or academic purposes only**; commercial/B2B/B2C use is excluded (fine for this project).
+- FlightAware is the industry-standard flight data provider with global coverage (verified in current upstream docs, 2026-08-17).
+
+**Cost/limits (verified 2026-08-17 from flightaware.com/commercial/aeroapi):**
+
+- Personal tier: per-query usage fees, up to **$5 free per month** ($10/month for ADS-B feeders), no monthly minimum.
+- `GET /flights/{ident}` $0.005/result set · `GET /flights/{id}/position` $0.010 · `GET /flights/{id}/track` $0.012 · `GET /flights/{id}/route` $0.010.
+- Rate limit: **10 result sets/minute** on Personal.
+- Personal excludes: historical data, alerts, Foresight. Includes: static maps/imagery.
+- No SLA/uptime guarantee on the Personal tier.
+
+**Licensing:** Personal tier = internal/personal use and academic use only; no commercialization. Storage/distribution of derivative works for personal or academic purposes only.
+
+**Secret handling (per ADR-006):** the AeroAPI key lives in `.env` (`AEROAPI_KEY`) and is read server-side only by the module's node helper — never placed in client config or browser code. Requires a FlightAware account + API key (signup: `flightaware.com/aeroapi/signup/personal`).
+
+**Failure implications:**
+
+- Usage-based billing means polling must be **rate-capped and conditional** — only poll configured flights when travel is imminent/active, back off otherwise — so a misconfiguration cannot exceed the free credit. This is a hard requirement for 2.7 (refresh and caching behavior).
+- Provider outage/errors degrade to last-known state with a stale indicator (per the Phase 2 feature doc); never crash MagicMirror.
+- Exceeding 10 result sets/min is throttled by FlightAware; the module should space requests to stay within the limit.
+
+**Consequence:** Phase 2's `MMM-FlightStatus` module integrates AeroAPI through its server-side node helper; the polling design must respect the free monthly credit and the 10 result sets/min limit. If usage ever outgrows the Personal tier, AeroDataBox (free 600 units/month) is the recorded fallback candidate from the 2.1 research.

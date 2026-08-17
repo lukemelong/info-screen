@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.1` — Flight provider research and selection
+**Current work item:** `2.2` — `MMM-FlightStatus` module skeleton
 
 **Current status:** TODO
 
-**Next recommended work:** Begin Phase 2: research and select a flight data provider (coverage, live position, status data, cost, rate limits, reliability, licensing, required fields), record the decision as an ADR when material, and confirm secrets/account requirements. Do not write integration code until a provider is selected (see `docs/roadmap/execution-roadmap.md` item 2.1). Phase 1 is complete (1.1–1.6, observations captured). Phase 0 items 0.4–0.7 remain DEFERRED pending Ubuntu/Pi infrastructure.
+**Next recommended work:** Create the `MMM-FlightStatus` module skeleton per `docs/roadmap/execution-roadmap.md` item 2.2 and `docs/features/phase-2-flight-status.md`: frontend module, Node helper, configuration structure, styles, lifecycle behavior, and a mock/test data path. Provider integration (2.3) and normalization (2.4) come later — the skeleton must leave room for server-side AeroAPI integration (ADR-010). Phase 1 is complete (1.1–1.6, observations captured). Phase 0 items 0.4–0.7 remain DEFERRED pending Ubuntu/Pi infrastructure.
 
 ## Completed
 
@@ -42,6 +42,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.4` — Initial traffic/commute (completed 2026-08-17).
 - [DONE] `1.5` — Initial dashboard layout (completed 2026-08-17).
 - [DONE] `1.6` — Baseline household observation (completed 2026-08-17).
+- [DONE] `2.1` — Flight provider research and selection (completed 2026-08-17; decision: FlightAware AeroAPI, Personal tier — see ADR-010).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -433,7 +434,6 @@ These are intentionally left open until implementation or provider research requ
 - **Raspberry Pi access:** hostname/IP, credentials, OS version, display hardware (deferred; needed to resume 0.6).
 - Exact Raspberry Pi OS/browser configuration (deferred).
 - Physical display/touchscreen hardware.
-- Flight data provider.
 - **Settings/config UI:** whether/when to build a web-based settings surface for module options (home/work addresses, route preferences) and household options (display names). Deferred; settings currently live in `config/config.js`.
 - Whether/when to introduce Docker.
 - Whether/when a database is justified.
@@ -481,13 +481,48 @@ All of the above were logged as candidate future-work lines under "Later candida
 - Acceptance criteria met: (1) household observations captured in work log + roadmap backlog; (2) no speculative feature expansion solely because an idea was noticed.
 - Server stopped for clean handoff; port 8080 left free.
 
+## Flight provider research — 2.1 record (2026-08-17)
+
+Research/decision session. All provider facts below were verified against **current (2026-08-17) upstream documentation**, not training data. No integration code written (per 2.1 rules).
+
+### Decision (user-confirmed 2026-08-17)
+
+**Provider: FlightAware AeroAPI — Personal tier.** Recorded as **ADR-010** in `docs/decisions/architecture-decisions.md` (rationale, cost/limits, licensing, secret handling, failure implications). User rationale: household flies infrequently, so usage stays well under the $5/month free credit if the dashboard does not refresh too often — the polling cadence in 2.7 must be conservative (conditional/rate-capped) to preserve this. Fallback recorded in ADR-010: AeroDataBox (free 600 units/month) if usage ever outgrows Personal.
+
+**Account/secret requirements understood:** FlightAware account + API key via `flightaware.com/aeroapi/portal`; key goes in `.env` as `AEROAPI_KEY` (server-side only, per ADR-006; placeholder added to `.env.example`). No client-side exposure. User will create the account and add the key to `.env` when 2.3 (provider integration) is reached.
+
+### Verified provider landscape
+
+| Provider | Status data (sched/boarding/delayed/cancelled…) | Live position | Query by flight number | Cost (verified) | Licensing fit | Verdict |
+|---|---|---|---|---|---|---|
+| **FlightAware AeroAPI** (flightaware.com/commercial/aeroapi) | ✅ Yes — `GET /flights/{ident}`: status, ETA, delay, gate/terminal, origin/dest; 60+ endpoints | ✅ Yes — `/position`, `/track`, `/route`, map | ✅ Yes — by ident (e.g. `ACA123`) | Personal tier: usage-based, **up to $5 free/month** ($10 for ADS-B feeders), no minimum; `/flights/{ident}` $0.005/result set (15 records); `/position` $0.010; `/track` $0.012; limit 10 result sets/min | Personal tier = **personal/academic use only** (derivative works) — fits household use; no SLA on Personal | ✅ Strongest status data + coverage; industry-standard |
+| **AeroDataBox** (aerodatabox.com/api) | ✅ Yes — flight status by number/registration/Mode-S/callsign; FIDS; schedules; alerts | ✅ Yes | ✅ Yes | **Free (Basic): 600 API units/month**, 1 req/s; Pro $5/mo = 6,000 units; endpoint tiers (Tier 1 = 1 unit; flight-status tier TBD at 2.3); via RapidAPI/API.Market/direct | SMB/developer/researcher-friendly | ✅ Hard quota (no surprise billing); newer/smaller vendor |
+| **AirLabs** (airlabs.co) | ✅ Yes — Flight Info API (`flight_iata`/`flight_icao`) returns status, delay, ETA, gates, position; Delays + Alert APIs | ✅ Yes | ✅ Yes | Free plan exists (subset of fields marked "Available in the Free plan"); exact request caps **not publicly verifiable** (pricing JS-rendered; confirmed at signup) — documented per-minute/hour/month limits | No-resale terms; contact for permission | ⚠️ Good API, but free-tier numbers unverifiable without an account |
+| **Aviationstack** | ✅ Yes (real-time flights; historical on paid) | ⚠️ Basic on free tier | ✅ Yes | **Free = 100 requests/month**; Basic $49.99/mo = 10k; Professional $149.99/mo = 50k | Commercial license on paid; personal license free | ❌ Free tier far too small for a polling dashboard; paid tiers overkill for household |
+| **OpenSky Network** (openskynetwork.github.io/opensky-api) | ❌ **No** — position/tracks only (state vectors, tracks, flights by icao24/airport); no airline status (delayed/cancelled/boarding/gate) | ✅ Yes | ⚠️ Indirect — needs icao24 or airport-departures matching; no direct flight-number lookup | Free; anonymous 400 credits/day; standard user 4,000/day per endpoint bucket; licensed 14,400/hr | Open data | ⚠️ Excellent free position source, but **cannot satisfy phase-2 status requirements alone** |
+| **ADSB Exchange** (adsbexchange.com) | ❌ No — raw ADS-B position only | ✅ Yes | ❌ Position-only | Community API for feeders; otherwise order-form/enterprise terms (verified in Terms of Use) | Contract/order-form oriented | ❌ Not a fit (position-only + feeder/enterprise terms) |
+| **FlightRadar24** | ❌ No official self-serve public API (site Cloudflare-gated; enterprise data agreements only; scraping violates ToS) | ✅ (in-app) | ❌ | Enterprise only | N/A | ❌ Not a fit |
+
+### Recommended shortlist (1–3)
+
+1. **FlightAware AeroAPI — Personal tier (primary recommendation).** Best status-data quality/coverage; $5/month free credit ≈ ~1,000 `flights/{ident}` calls — ample for a Tier-3 conditional display polling 1–2 flights every 5–10 min only when travel is imminent/active (≈500–1,000 calls/mo). Personal-use license fits a household. Position/track endpoints keep the future live-map option (5.5) open. Watch-item: usage-based billing means polling must be rate-capped so a misconfiguration can't exceed the free credit.
+2. **AeroDataBox — Free Basic (600 units/mo) or Pro $5/mo.** Hard quota (no surprise billing), modern REST API, status by flight number. ~600 free calls/month is workable for one/two flights at sensible cadence; $5 Pro = 6,000 units. Newer vendor, so reliability less battle-tested.
+3. **AirLabs — Free tier.** Flight Info API covers status/delay/position in one call and has alert APIs. Free-tier request caps must be confirmed at signup before relying on it.
+
+### Validation performed (2.1)
+
+- Verified current (2026-08-17) upstream docs for all seven candidates: FlightAware AeroAPI (pricing tiers, per-query fees, rate limits, licensing), Aviationstack (pricing page), AirLabs (docs/flight, docs/delays — pricing page is JS-rendered, caps confirmed only at signup), AeroDataBox (portal pricing: free 600 units/mo, Pro $5/mo), OpenSky (REST docs: credit quotas, anonymous limits), ADSB Exchange (terms of use: order-form/enterprise API terms), FlightRadar24 (no self-serve public API; site Cloudflare-gated).
+- Confirmed AeroAPI Personal tier details: $5/month free credit, `flights/{ident}` $0.005/result set, 10 result sets/min, personal-use-only license.
+- Acceptance criteria met: provider selected with rationale in ADR-010; secrets/account requirements understood (`AEROAPI_KEY`, FlightAware account); no integration code written against any provider.
+- No speculative flight features implemented during research; none warranted backlog entries beyond what Phase 2 already plans (live map is already roadmap 5.5; gate/terminal, boarding state, delay reasoning already in phase-2 doc future-compatibility list).
+
 ## Handoff notes
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.1`.
-2. The current work item is **2.1 — Flight provider research and selection**, status TODO (Phase 2 begins). 1.6 is DONE: household observations were captured verbatim in the "Observations — 1.6 record" section above and logged as candidate future-work lines under "Later candidates" in the execution roadmap. **Do not implement any of those observations** — they are backlog only until the user asks. In particular, do not resize/reposition the clock, rework the calendar, or add traffic-incident data without a new work item.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.2`.
+2. The current work item is **2.2 — `MMM-FlightStatus` module skeleton**, status TODO. 2.1 is DONE: **FlightAware AeroAPI (Personal tier)** selected and recorded as ADR-010 (see the "Flight provider research — 2.1 record" section above and `docs/decisions/architecture-decisions.md`). The user will create the FlightAware account and add `AEROAPI_KEY` to `.env` when 2.3 (provider integration) is reached — **do not block 2.2 on the key**; the skeleton uses mock data. Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
