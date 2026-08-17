@@ -12,13 +12,13 @@ This file is the persistent handoff/status record for agents.
 
 ## Current state
 
-**Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
+**Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.6` — Baseline household observation
+**Current work item:** `2.1` — Flight provider research and selection
 
 **Current status:** TODO
 
-**Next recommended work:** Use the dashboard on the kitchen display for real observation; record what is ignored, too prominent, missing, or distracting (see `docs/roadmap/execution-roadmap.md` item 1.6). This is a human-in-the-loop task: the user reviews the rendered dashboard (agents cannot view images) and the agent records observations as future work. Do not implement speculative features from observations.
+**Next recommended work:** Begin Phase 2: research and select a flight data provider (coverage, live position, status data, cost, rate limits, reliability, licensing, required fields), record the decision as an ADR when material, and confirm secrets/account requirements. Do not write integration code until a provider is selected (see `docs/roadmap/execution-roadmap.md` item 2.1). Phase 1 is complete (1.1–1.6, observations captured). Phase 0 items 0.4–0.7 remain DEFERRED pending Ubuntu/Pi infrastructure.
 
 ## Completed
 
@@ -41,6 +41,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.3` — Shared calendar (completed 2026-08-16).
 - [DONE] `1.4` — Initial traffic/commute (completed 2026-08-17).
 - [DONE] `1.5` — Initial dashboard layout (completed 2026-08-17).
+- [DONE] `1.6` — Baseline household observation (completed 2026-08-17).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -438,13 +439,55 @@ These are intentionally left open until implementation or provider research requ
 - Whether/when a database is justified.
 - Whether/when a separate home-information service is justified.
 
+## Observations — 1.6 record (2026-08-17)
+
+Human-in-the-loop observation session. The dashboard ran in **prod mode** (`npm start`, real `.env`: calendar + commute present) at `http://localhost:8080`; the user reviewed the rendered screen and answered the roadmap item 1.6 questions. **No implementation was performed** — every observation below is recorded as future work only.
+
+### Answers (user's own words, verbatim)
+
+**Q1 — What information do you ignore?**
+> "There's nothing currently that I ignore. All the information is very relevant"
+
+**Q2 — What is too prominent / in the way?**
+> "I think the clock and date are too big I think they should be scaled back and moved away from the center. Honestly everything is too big it can be scaled back slightly"
+
+**Q3 — What information is missing that you expected?**
+> "The calendar view definitely leaves a lot to be desired. I think this component needs a full review, but that is down the road. The main thing that I would like to see for the component at the moment is segmenting events into date range categories. So we'd have a "Today" section, a "This week" section and a "This month" Section (with no repeated events). For the commutes, it would nice to see how much time is being added due to traffic, and also if there is any major events that are causing traffic (accidents, construction etc). This would help us avoid congestion"
+
+**Q4 — What is distracting?**
+> "I am not a big fan of the fade out gradient on the components. If it is going to take that space, it might as well just show all the data"
+
+**Q5 — What interactions do you naturally expect when you touch/tap something?**
+> "For weather: a deeper dive on the date that I touched. Temperature breakdown over time, percentage chance of rain over time and some deeper meteorological data like pressure, wind, etc. For calendar: a deeper dive on the event. Show the date, time and if there are any notes or anything along those lines for the event. For commute: it shows the planned route for the commute. We don't need turn by turn directions, but a general "Taking {main_rd} and then taking {next_main_rd}" etc. Also showing a deeper dive into reasons for why there is traffic (congestion, accident, construction etc)."
+
+### Interpretation / phase mapping (for future work planning)
+
+- **Positive signal:** nothing currently ignored — all Tier 1/2 content is relevant. No content removals suggested.
+- **Q2 (scale + clock placement)** → Phase 3 (3.1 design tokens / 3.2 layout redesign). Revisions: reduce base type scale slightly ("everything is too big … scaled back slightly"); the clock/date should shrink and move away from center. **Note:** this revises the 1.5 decision that made the clock the centered Tier 1 anchor — a candidate to revisit in 3.2, not an immediate change.
+- **Q3 (calendar)** → later candidates. User explicitly said a full calendar review is "down the road"; near-term desire: segment events into "Today" / "This week" / "This month" with no repeated events.
+- **Q3 (commute)** → later candidates / Phase 5 detail. Desired: time added due to traffic (delta vs. free-flow) and causes of traffic (accidents, construction) to avoid congestion. Requires a data source beyond the Distance Matrix ETA (incidents/congestion data) — provider research needed before any commitment.
+- **Q4 (fade-out gradient)** → Phase 3 (3.1 visual system / 3.6 states). The MagicMirror list fade (calendar, commute) is disliked; if space is allocated, show all data instead of fading.
+- **Q5 (interactions)** → Phase 5 (5.2 tap-to-expand / 5.3 detail views). Natural expectations: weather day detail (temperature over time, rain chance over time, pressure, wind); calendar event detail (date, time, notes); commute planned-route summary ("Taking {main_rd} then {next_main_rd}") and traffic-cause detail. No turn-by-turn directions wanted.
+
+All of the above were logged as candidate future-work lines under "Later candidates" in `docs/roadmap/execution-roadmap.md`. **No roadmap numbered items were created** (per 1.6 rules, ideas are backlog only until the user asks).
+
+### Validation performed
+
+- Environment verified: stale `node ./serveronly` on port 8080 (PID 27519) killed first; `npm start` from repo root; HTTP **200** (2956 bytes); server log shows config check clean, **all module helpers loaded** (weather, calendar, MMM-Commute, updatenotification), "Ready to go! Please point your browser to: http://localhost:8080"; no errors/warnings.
+- Questions asked: the five roadmap 1.6 questions, walked through tier by tier (time/date/weather vs calendar vs commute).
+- Answers recorded **verbatim** above.
+- Ideas logged in the roadmap "Later candidates" backlog with phase mappings.
+- **No speculative feature expansion performed** — no modules added, no restyling, no layout changes.
+- Acceptance criteria met: (1) household observations captured in work log + roadmap backlog; (2) no speculative feature expansion solely because an idea was noticed.
+- Server stopped for clean handoff; port 8080 left free.
+
 ## Handoff notes
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.6`.
-2. The current work item is **1.6 — Baseline household observation**, status TODO. It is a **human-in-the-loop** task: the user observes the real dashboard and the agent records observations (ignored info, too-prominent info, missing info, distracting info, expected interactions) as future work in the roadmap/backlog. Do not implement speculative features from observations.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.1`.
+2. The current work item is **2.1 — Flight provider research and selection**, status TODO (Phase 2 begins). 1.6 is DONE: household observations were captured verbatim in the "Observations — 1.6 record" section above and logged as candidate future-work lines under "Later candidates" in the execution roadmap. **Do not implement any of those observations** — they are backlog only until the user asks. In particular, do not resize/reposition the clock, rework the calendar, or add traffic-incident data without a new work item.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -458,7 +501,7 @@ These are intentionally left open until implementation or provider research requ
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **1.6 is observation, not implementation.** Do not add modules, features, or speculative layout modes. Record observations; log attractive ideas as future work in the roadmap/backlog.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.1). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.

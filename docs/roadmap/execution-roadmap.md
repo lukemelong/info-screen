@@ -765,6 +765,17 @@ These ideas are intentionally outside the committed execution order until househ
 - internet/service health;
 - other home/server integrations.
 
+### 1.6 household observation candidates (2026-08-17)
+
+Captured from real household use of the baseline dashboard (see `docs/roadmap/work-log.md` → "Observations — 1.6 record" for verbatim answers). Backlog only — **do not implement without a new work item.** Phase mappings are indicative.
+
+- **Scale back overall type and move the clock off-center** — "everything is too big it can be scaled back slightly"; clock/date too big and should move away from the center. Revises the 1.5 clock-as-centered-Tier-1-anchor decision. → Phase 3 (3.1 design tokens / 3.2 layout redesign).
+- **Replace the calendar's flat list with date-range segmentation** — "Today" / "This week" / "This month" sections, no repeated events. User flagged the calendar needs a full review eventually ("down the road"). → later candidates / Phase 3 presentation.
+- **Commute: show time added by traffic** — delta vs. free-flow time per commute. → later candidates (needs a data source beyond the Distance Matrix ETA).
+- **Commute: surface traffic causes** — accidents, construction, congestion, so the household can avoid congestion. → later candidates (provider research required before commitment; related to Phase 5 detail views).
+- **Remove/dislike the list fade-out gradient** — calendar/commute fade; "If it is going to take that space, it might as well just show all the data". → Phase 3 (3.1 / 3.6).
+- **Tap-to-expand detail views (natural expectations)** — weather: temperature over time, rain chance over time, pressure, wind for the touched day; calendar: event date, time, notes; commute: planned-route summary ("Taking {main_rd} then {next_main_rd}", no turn-by-turn) and traffic-cause detail. → Phase 5 (5.2 tap-to-expand / 5.3 detail views).
+
 When a later candidate becomes a real requirement, create a focused feature document and add a numbered work item rather than inserting ad-hoc implementation into an existing task.
 
 ---
