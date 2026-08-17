@@ -19,13 +19,15 @@ delayed, actual time for departed/landed). Missing fields degrade per
 segment — a flight without an airline simply drops the prefix (e.g.
 `AC123 · YUL → YYZ`) and never breaks layout.
 
-**Phase 2 status (roadmap 2.6):** the module loads and, depending on
+**Phase 2 status (roadmap 2.6/2.7):** the module loads and, depending on
 configuration, serves either **live FlightAware AeroAPI data** (provider mode)
 or the deterministic **mock data** set covering every flight state (mock
 mode). Provider responses are fully normalized onto the internal statuses,
 with airline display names and delay reasoning (2.4); the client renders the
 at-a-glance content (2.5) with an intentional per-state presentation (2.6).
-Polling/caching (2.7) is not yet — see "Roadmap notes".
+The node helper now **refreshes the provider on a state-aware timer, keeps
+last-known data (marked stale) through provider failures, and backs off
+exponentially on errors** (2.7) — see "Refresh and caching behavior (2.7)".
 
 ## Security
 
@@ -79,7 +81,18 @@ if (process.env.AEROAPI_KEY || process.env.FLIGHT_STATUS_MOCK === "1") {
 | `timezone` | string | `"America/Toronto"` | IANA timezone used to format times |
 | `mock` | boolean | `true` | `true` → deterministic mock data; `false` (with `AEROAPI_KEY` set) → live provider lookups |
 | `flights` | array | `[]` | Tracked flights: `{ id, origin, destination }` — `id` is the flight ident queried on AeroAPI (IATA or ICAO, e.g. `AC123`). Mock mode serves its own state-coverage set |
+| `updateInterval` | number (min) | `120` | Quiescent refresh cadence (2.7): no flight is travel-relevant (far-future scheduled / landed / cancelled / unknown). See "Refresh and caching behavior (2.7)" for the budget reconciliation |
+| `activeUpdateInterval` | number (min) | `10` | Travel-mode refresh cadence (2.7): any flight is boarding / departed / enroute / delayed, or scheduled to depart within `imminentWindow` |
+| `imminentWindow` | number (min) | `60` | A `scheduled` flight departing within this window counts as travel-relevant → travel-mode cadence (2.7) |
+| `staleAfterMinutes` | number (min) | `15` | Age of the last successful provider fetch after which replayed data is marked `stale: true` (2.7) |
+| `errorBackoffInitialMinutes` | number (min) | `5` | First retry delay after a provider failure; doubles per consecutive failure (2.7) |
+| `errorBackoffMaxMinutes` | number (min) | `60` | Error-backoff cap — consecutive failures never retry faster than this (2.7) |
 | `animationSpeed` | number | `1000` | DOM update animation in ms |
+
+The 2.7 cadence options are **read by the node helper from the module config
+with the defaults above**; `config/config.js` was not wired to set them yet
+(they take effect as soon as a household adds them to the module's `config`
+block).
 
 ### Env vars (in `.env`)
 
@@ -122,8 +135,10 @@ onto this shape, and the UI depends only on it:
 
 Enabled when the module config has `mock: false` **and** `AEROAPI_KEY` is set.
 The node helper queries `GET /flights/{ident}` server-side for every entry in
-`flights[]`, once per client init (no polling yet — that is roadmap 2.7), and
-maps the responses onto the shape above.
+`flights[]` and maps the responses onto the shape above. Since 2.7 it also
+**re-queries on a state-aware refresh timer** (see "Refresh and caching
+behavior (2.7)") — immediately on client init/reconnect, then on the cadence
+the current flight states call for.
 
 Verified behavior (2026-08-17, live queries):
 
@@ -238,18 +253,87 @@ The module-level error path (provider down / no data) is handled by the client
 too: `FLIGHT_ERROR` with no data on screen renders a dimmed
 `Flight status unavailable` — the dashboard never breaks.
 
+## Refresh and caching behavior (2.7)
+
+The node helper polls the provider on a **state-aware, config-driven timer**
+and treats `lastData` as a **short-lived in-process cache** (replaced on every
+successful fetch, replayed instantly to a reconnecting client, never
+persisted — no database; multi-client sharing would be the conditional
+Phase 4 service, not now).
+
+### Cadence — travel mode vs quiescent
+
+- **Travel mode** (`activeUpdateInterval`, default **10 min**): any tracked
+  flight is `boarding` / `departed` / `enroute` / `delayed`, **or** a
+  `scheduled` flight departs within `imminentWindow` (default **60 min**).
+  The household is flying or about to fly — status matters now.
+- **Quiescent** (`updateInterval`, default **120 min**): everything else
+  (far-future scheduled, landed, cancelled, unknown). Status rarely changes;
+  poll slowly.
+- No refresh timer in **mock mode** (the deterministic set is rebuilt on
+  every serve and re-serving adds nothing), and none when provider mode has
+  an empty `flights[]` — the provider is **never polled unnecessarily**.
+
+### Budget reconciliation (ADR-010)
+
+`GET /flights/{ident}` costs **$0.005 per result set**; one refresh of N
+tracked flights = N result sets. The Personal tier gives **$5/month free
+credit ≈ 1,000 result sets** with a hard **10 result sets/min** cap.
+
+| Mode | Cadence | Cost |
+|------|---------|------|
+| Quiescent (default 2 flights) | 120 min | 24 sets/day ≈ 730 sets/mo ≈ **$3.65** |
+| Travel mode (default 2 flights) | 10 min | 6 refreshes/h = 12 sets/h; a 12-h travel day ≈ 144 sets ≈ **$0.72** |
+| Typical household month (≈2 travel days + 28 quiet days) | — | 2 × 144 + 28 × 24 = 960 sets ≈ **$4.80** — within the free credit |
+| Worst-case demand | — | 2 flights per 10-min refresh = **0.2 sets/min** vs the 10/min cap |
+
+Error backoff caps outage retries at 60 min, so even a multi-day provider
+outage cannot consume the credit. A single tracked flight halves every
+figure.
+
+### Stale data
+
+Every `FLIGHT_DATA` payload carries a **`stale` marker** (new in 2.7;
+`fetchedAt` is unchanged):
+
+- Fresh successful fetch → `stale: false`.
+- Replayed `lastData` (reconnect) → `stale: true` when the last successful
+  fetch is older than `staleAfterMinutes` (default **15 min**); `false`
+  otherwise. The replay always keeps the true `fetchedAt`.
+
+The **client renders replayed data as ordinary data** in 2.7 (no client
+change in this item — hard scope rule); the *visual* stale indicator is
+future client work (2.8/3.6). The data-level marker is the server-side seam:
+the age of last-known data is always identifiable on the wire.
+
+### Provider errors and backoff
+
+- A failed refresh (invalid key, rate limit, provider 5xx, network error,
+  timeout) keeps the last good payload on the client, sends `FLIGHT_ERROR`
+  (unchanged contract), and increments a consecutive-failure streak.
+- The next retry waits `errorBackoffInitialMinutes` (default 5) doubling per
+  consecutive failure up to `errorBackoffMaxMinutes` (default 60):
+  **5 → 10 → 20 → 40 → 60 → 60… min**. A successful fetch resets the streak
+  and returns to the state-aware cadence. A 429 rate limit is treated like
+  any provider error — the ladder protects the limit from there on.
+- Provider failure never crashes MagicMirror; the module-level error text is
+  unchanged (3.6 owns error/loading/empty-state polish).
+
 ## Failure behavior
 
 - Provider outage, invalid key, rate limit, or timeout → `FLIGHT_ERROR` (the
   client shows a dimmed `Flight status unavailable` when it has no data yet);
-  MagicMirror stays alive.
+  MagicMirror stays alive. The next retry follows the 2.7 error backoff
+  (5 → 60 min cap), and the last known data stays on screen.
 - A single unknown ident (HTTP 200, empty `flights[]`) → that flight renders
   as a dimmed `Status unavailable` line; the rest of the strip is unaffected.
-- The last good payload is retained by the node helper (`lastData`) and
-  re-sent to a reconnecting client (the seam for roadmap 2.7).
-- Requests are spaced per client init only (no timers), staying far below
-  AeroAPI Personal's 10 result sets/min and the $5/month free credit
-  (see ADR-010).
+- The last good payload is retained by the node helper (`lastData` — the
+  short-lived 2.7 cache) and re-sent to a reconnecting client with a
+  recomputed `stale` marker, so the screen never flashes back to loading.
+- Requests respect AeroAPI Personal's limits by design: state-aware cadence
+  (120 min quiescent / 10 min travel), a `fetching` guard against overlaps,
+  and capped error backoff — far below the 10 result sets/min cap and the
+  $5/month free credit (see ADR-010 and "Budget reconciliation" above).
 
 ## Roadmap notes
 
@@ -270,6 +354,11 @@ too: `FLIGHT_ERROR` with no data on screen renders a dimmed
   (the enroute ETA and the delayed magnitude are part of the emphasis); calm
   states (scheduled/departed/landed) and the unavailable fallback stay dimmed
   (see "State presentation (roadmap 2.6)" above).
-- **2.7** — refresh interval, stale-data handling, and rate limits (must stay
-  well within the AeroAPI Personal free credit — see ADR-010). The helper
-  intentionally has no timers yet.
+- **2.7 (this session)** — refresh and caching behavior: state-aware refresh
+  timer (120 min quiescent / 10 min travel, config-driven with documented
+  defaults), `stale` marker on replayed lastData, exponential error backoff
+  (5 → 60 min cap) that keeps the last good payload, and `lastData` as the
+  short-lived in-process cache. No client/config changes — the visual stale
+  indicator is future client work (2.8/3.6); the helper reads cadence options
+  from the module config with the defaults above, and `config/config.js` was
+  not wired yet.

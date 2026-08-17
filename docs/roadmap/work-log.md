@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.7` — `Refresh and caching behavior`
+**Current work item:** `2.8` — `Flight UX`
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.7: determine and implement the flight module's **refresh interval, stale-data handling, provider-error handling, rate-limit behavior, and short-lived caching** where useful. Do not introduce a database or shared service solely for this task. The 2.6 record below documents the completed per-state presentation and its validation; the 2.3 record documents the current provider path (one lookup per client init, `lastData` re-sent on reconnect, 20 s timeout, `fetching` guard).
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.8: refine the flight module's at-a-glance presentation around household usefulness (ETA, delay duration, departure countdown, meaningful route summary, prominence when travel is imminent) — "a household member can understand flight state quickly without opening a detail view." The 2.7 record below documents the completed refresh/caching behavior; the 2.6 record documents the per-state presentation that 2.8 builds on. The client has not changed since 2.6 (2.7 was server-side only); the `stale` marker now rides on every FLIGHT_DATA payload as the seam for a future visual stale indicator (2.8 or 3.6).
 
 ## Completed
 
@@ -48,6 +48,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `2.4` — Normalize flight state (completed 2026-08-17; full status normalization, airline names, delay rule, most-relevant-occurrence pick — see the 2.4 record below).
 - [DONE] `2.5` — Basic flight display (completed 2026-08-17; at-a-glance identity line with airline display name, per-status state lines preserved, missing fields degrade per segment — see the 2.5 record below).
 - [DONE] `2.6` — Flight state presentation (completed 2026-08-17; intentional per-state emphasis within the shared palette/type scale, bold+uppercase attention state words, live flight test — see the 2.6 record below).
+- [DONE] `2.7` — Refresh and caching behavior (completed 2026-08-17; state-aware refresh timer 120 min quiescent / 10 min travel, stale marker on replayed data, exponential error backoff 5→60 min keeping lastData — see the 2.7 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -1099,27 +1100,143 @@ sentence case.
   `http://localhost:8080` (AGENTS.md principle 12). The rendered emphasis
   (brightness, bold/caps state words) needs a human look.
 
-### Notes for 2.7
+## Refresh and caching behavior — 2.7 record (2026-08-17)
 
-- **2.7 (Refresh and caching behavior)** is the next item. The helper
-  intentionally has no timers; `lastData` is re-sent on reconnect; the client
-  renders last-good data until a `FLIGHT_ERROR` with nothing on screen.
-  2.7's scope: refresh interval, stale-data handling, provider-error
-  handling, rate-limit behavior, short-lived caching where useful (no
-  database/shared service). The 2.6 presentation is independent of refresh
-  behavior — nothing in 2.7 should change the state lines.
+### Outcome
+
+Server-side refresh/caching behavior for `MMM-FlightStatus` (roadmap 2.7).
+The node helper now polls AeroAPI on a **state-aware, config-driven timer**
+instead of once per client init; failures keep the last good payload, mark it
+stale on replay, and back off exponentially; `lastData` is explicitly the
+**short-lived in-process cache** (no database, no shared service — roadmap
+4.x stays conditional). The client contract (`FLIGHT_DATA` / `FLIGHT_ERROR`)
+and the 2.6 presentation are untouched — this item was server-side only
+(client, `config/config.js`, and the module CSS are unchanged).
+
+### Decisions
+
+- **State-aware cadence (ADR-010's "conditional" requirement).** Travel mode
+  (`activeUpdateInterval`, default **10 min**) whenever any flight is
+  boarding / departed / enroute / delayed, or a `scheduled` flight departs
+  within `imminentWindow` (default **60 min**); quiescent
+  (`updateInterval`, default **120 min**) otherwise (far-future scheduled,
+  landed, cancelled, unknown). Config-driven: the helper reads
+  `activeUpdateInterval` / `updateInterval` / `imminentWindow` /
+  `staleAfterMinutes` / `errorBackoffInitialMinutes` /
+  `errorBackoffMaxMinutes` from the module config with the defaults above
+  (`??` fallbacks). `config/config.js` was **not** wired this session (hard
+  scope rule); the defaults are the operative values and are documented in
+  README.md.
+- **Budget reconciliation (documented in README and the helper).** $0.005 per
+  result set, one refresh of N flights = N sets; $5/month ≈ 1,000 sets.
+  Quiescent with the default 2 tracked flights = 24 sets/day ≈ 730 sets/mo
+  ≈ $3.65; travel mode = 12 sets/h ≈ $0.72 per 12-h travel day; a typical
+  2-travel-day month ≈ 960 sets ≈ **$4.80 — within the free credit**.
+  Worst-case demand is 0.2 sets/min vs the 10/min cap.
+- **No refresh timer in mock mode.** The deterministic set is rebuilt on
+  every serve; re-serving on a timer adds nothing. **No timer when
+  `flights[]` is empty** in provider mode — the provider is never polled
+  unnecessarily (acceptance criterion).
+- **Stale marker is data-level in 2.7.** Every `FLIGHT_DATA` payload gains
+  `stale: boolean` (additive — client ignores it). Fresh fetch → `false`;
+  replayed `lastData` (reconnect) → `true` when the last successful fetch is
+  older than `staleAfterMinutes` (default 15). The replay always keeps the
+  true `fetchedAt`. The **visual** stale indicator is client work (2.8/3.6);
+  the marker is the server-side seam so the age of last-known data is always
+  identifiable on the wire.
+- **Error backoff ladder.** Failed refresh → keep `lastData`, send
+  `FLIGHT_ERROR` (unchanged), increment a consecutive-failure streak; next
+  retry waits 5 min doubling to a 60-min cap (5 → 10 → 20 → 40 → 60 → 60…).
+  Success resets the streak and returns to the state-aware cadence. A 429 is
+  treated like any provider error (the ladder protects the rate limit).
+  INIT (reconnect) resets the streak and clears any pending timer before the
+  replay + refetch.
+- **`lastData` is the short-lived cache.** Replaced on every successful
+  fetch, replayed instantly on reconnect (never a loading flash), per helper
+  process, never persisted. Multi-client sharing is explicitly out of scope
+  (that is the conditional Phase 4 service).
+- **Timer hygiene:** `stop()` clears the pending timer (MM unload); the
+  timer is `unref()`'d so it can never keep Node alive by itself; the
+  `fetching` guard is unchanged (a timer tick that lands mid-fetch reschedules
+  from `lastData`'s cadence instead of overlapping).
+- The 1.6 observation backlog and 2.8/2.9 scope were not touched. No new
+  dependencies.
+
+### Files changed
+
+- **`modules/MMM-FlightStatus/node_helper.js`** — 2.7 refresh machinery:
+  `providerMode()`, `refreshDelayMs()` (state-aware cadence), `nextErrorDelayMs()`
+  (backoff ladder), `isStale()` (stale marker), `clearRefreshTimer()` /
+  `scheduleNextRefresh()` / `onRefreshTick()` (timer lifecycle, unref'd),
+  `stop()`; `serveFlights()` now returns `"ok" | "error" | "skipped"` and
+  tracks `lastFetchSuccessAt` / `errorStreak`; INIT replays `lastData` with a
+  recomputed `stale` marker then refreshes and schedules the next tick.
+- **`modules/MMM-FlightStatus/README.md`** — Phase 2 status line, cadence
+  options in the client-config table, new "Refresh and caching behavior
+  (2.7)" section (cadence, budget table, stale marker, error backoff),
+  updated "Failure behavior", roadmap notes.
+- **`docs/roadmap/work-log.md`** — this record, status, Completed list,
+  next-agent-session guidance.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓; `bash -n scripts/start-mirror.sh` ✓; `node --check` on `node_helper.js`, `mock-data.js`, `MMM-FlightStatus.js`, `config/config.js` ✓
+- New ad-hoc helper test (`/tmp/test-2.7.js`, **79 assertions**, mocked
+  fetch, fixed now, stubbed timers): state-aware cadence (all 8 statuses,
+  imminent-window boundary incl. just-departed scheduled, config overrides);
+  backoff ladder 5→10→20→40→60→60 incl. custom initial/cap; stale marker
+  (fresh → false, 14/16-min boundaries, config override, original `lastData`
+  never mutated); fresh-fetch payload shape (`stale:false`, streak reset);
+  failure keeps `lastData` + streak; fetching guard → `"skipped"`; timer
+  scheduling (success → cadence, failure → backoff, skipped → lastData
+  cadence; **no timer** in mock mode / empty flights / missing flights key);
+  `stop()` clears; INIT replay-stale-first-then-refetch + exactly one
+  schedule; fresh replay not stale; mock INIT (replay + fresh mock, no
+  timer); `onRefreshTick` success and failure paths ✓
+- Regressions: `/tmp/test-2.4.js` **50 assertions** ✓, `/tmp/test-2.5.js`
+  **64 assertions** ✓, `/tmp/test-2.6.js` **87 assertions** ✓ (2.6
+  presentation untouched — passes unchanged)
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1` → present, `mock:true`), and
+  **provider** (`AEROAPI_KEY` → present, `mock:false`) ✓
+- Full server run, **mock** (`FLIGHT_STATUS_MOCK=1`, no key): HTTP 200 ✓;
+  `Module helper loaded: MMM-FlightStatus` + `All module helpers loaded` ✓;
+  round-trip `FLIGHT_DATA` source `mock`, `stale:false`, 8 flights ✓; **no
+  "next provider refresh" log line** (no timer in mock) ✓; no errors ✓
+- Full server run, **provider** (real `.env` key): HTTP 200 ✓; cold-start
+  round-trip source `aeroapi`, `stale:false`, 2 flights (AC123 + WS654) ✓;
+  log line **"next provider refresh in 120 min (state cadence)"** ✓; warm
+  reconnect round-trip: **replay first** (same `fetchedAt`, `stale:false` —
+  data seconds old) then **refetch** ✓; **live timer-fire test**: INIT with
+  `updateInterval:1` → third FLIGHT_DATA arrived **61.4 s** after the refetch
+  (timer-triggered refresh against the live provider) ✓; config-driven
+  interval honored (120 → 1 min); 0 errors in the log ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓ (a leftover `npm run dev` tree on 8080 was killed at session
+  start)
+- **Visual rendering NOT agent-verified** — human review only (AGENTS.md
+  principle 12); 2.7 changed no client rendering.
+
+### Notes for 2.8
+
+- **2.8 (Flight UX)** is the next item: refine the at-a-glance presentation
+  around household usefulness (ETA, delay duration, departure countdown,
+  route summary, travel-imminent prominence). The 2.7 stale marker
+  (`stale` on FLIGHT_DATA) is the seam for a visual stale indicator if 2.8
+  (or 3.6) wants one — the client currently ignores it.
 - The live test confirms the live pipeline for the upcoming state. If the
   user wants a particular flight on the dashboard permanently, that
-  is a `config/config.js` `flights[]` change — outside 2.6's scope.
+  is a `config/config.js` `flights[]` change — outside 2.7's scope.
 - The module-level error text ("Flight status unavailable") and the loading
   state are unchanged; 3.6 (error/loading/empty states) is a later Phase 3
-  concern.
+  concern. The 2.7 cadence options (`updateInterval` etc.) can be wired into
+  `config/config.js` at any point — the helper already honors them.
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.7`.
-2. The current work item is **2.7 — `Refresh and caching behavior`**, status TODO. 2.1–2.6 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), and 2.6 (intentional per-state presentation incl. the live flight test) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.7 adds polling/caching to the node helper (it intentionally has no timers yet). Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.8`.
+2. The current work item is **2.8 — `Flight UX`**, status TODO. 2.1–2.7 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), 2.6 (intentional per-state presentation incl. the live flight test), and 2.7 (state-aware refresh 120 min quiescent / 10 min travel, stale marker, error backoff — server-side only; the client is unchanged since 2.6) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.8 refines the client presentation around household usefulness (ETA, delay duration, departure countdown, route summary, travel-imminent prominence) — client `MMM-FlightStatus.js` + CSS work. Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -1133,7 +1250,7 @@ sentence case.
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.6). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.8). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.
