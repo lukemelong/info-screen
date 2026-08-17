@@ -50,17 +50,22 @@ this document and the CSS disagree, the CSS is correct — update this document.
 - Use the variables — do not hardcode hex values in components.
 - Lower prominence = dimmer color (MM's `.dimmed` class maps to `--color-text-dimmed`).
   This is the severity/emphasis lever for a glance-first display.
-- **Flight status emphasis (2.6, durable):** the flight module's *attention*
-  states — `boarding`, `enroute`, `delayed`, `cancelled` — lead their state
-  line with MM's `.bright`, and the module renders those state words
-  **bright + bold + uppercase** (`IN FLIGHT`, `DELAYED 47 MIN`, `BOARDING`,
-  `CANCELLED`) via the module-scoped rule
-  `.MMM-FlightStatus .mmm-flightstatus-state .bright` (weight/case are text
-  signals, not new size/color/gap constants). The enroute ETA and the delayed
-  magnitude are part of the bright emphasis; supporting detail (gate, new
-  departure) stays dimmed. *Calm* states — `scheduled` (upcoming),
-  `departed`, `landed` — and the `unknown`/unavailable fallback stay dimmed
-  sentence case. Uppercase is deliberately reserved for attention states.
+- **Flight status emphasis (2.6 → 2.8, durable):** the flight module's
+  *attention* states — `boarding`, `enroute`, `delayed`, `cancelled`, and
+  (2.8) a `scheduled` flight departing within `imminentWindow` (default
+  60 min) — lead their state line with MM's `.bright`, and the module renders
+  those attention segments **bright + bold + uppercase** (`IN FLIGHT`,
+  `DELAYED 47 MIN`, `BOARDING`, `CANCELLED`, `DEPARTS IN 45M`) via the
+  module-scoped rule `.MMM-FlightStatus .mmm-flightstatus-state .bright`
+  (weight/case are text signals, not new size/color/gap constants). The
+  enroute ETA, the delayed magnitude, and the imminent departure countdown
+  are part of the bright emphasis; supporting detail (gate, new departure,
+  wall-clock time, remaining-time duration, landed late/early) stays dimmed.
+  *Calm* states — far-future `scheduled` (upcoming), `departed`, `landed` —
+  and the `unknown`/unavailable fallback stay dimmed sentence case. Uppercase
+  is deliberately reserved for attention segments. A replayed payload marked
+  `stale: true` (helper-owned age detection) renders a dimmed `Stale` tag in
+  the module body (2.8) — a calm honesty signal, not an alarm.
 
 ### Spacing / layout
 

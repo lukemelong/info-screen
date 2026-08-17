@@ -30,6 +30,30 @@
  *   - Calm states (scheduled/upcoming, departed, landed) and the
  *     unavailable fallback stay dimmed and sentence case.
  *   - Supporting detail (gate, new departure) stays dimmed.
+ *
+ * Flight UX (roadmap 2.8) — household-useful at-a-glance content, built only
+ * from the normalized shape (no provider calls, no new fields):
+ *
+ *   - Travel-imminent prominence: a `scheduled` flight departing within
+ *     `imminentWindow` (default 60 min) leads its state line with a bright
+ *     countdown (`Departs in 45m · 17:15 · Gate A12`) — the countdown joins
+ *     the attention treatment (bold + uppercase), so "we need to move soon"
+ *     reads at a glance. Far-future scheduled stays dimmed/calm.
+ *   - Enroute remaining time: `In flight · ETA 09:30 · 1h 30m remaining`
+ *     (the feature-doc "1h 04m remaining" target) as dimmed detail after the
+ *     bright ETA; hidden when the ETA is past or unknown.
+ *   - Landed completion detail: `Landed 07:00 · 26 min late` / `4 min early`
+ *     when delayMinutes is non-zero (signed; negative = early).
+ *   - Stale indicator: when FLIGHT_DATA carries `stale: true` (replayed data
+ *     older than the helper's staleAfterMinutes — the helper owns age
+ *     detection), the module body gains a dimmed "Stale" tag.
+ *   - Live durations stay honest between data refreshes via a per-minute
+ *     refreshDynamicSegments tick (start/suspend/resume) that re-renders only
+ *     while a visible card shows a countdown or remaining-time segment.
+ *
+ * Route summary (2.5 decision, reaffirmed by 2.8): the identity line keeps
+ * the scannable IATA codes (`AC123 · YUL → YYZ`); originName/destinationName
+ * stay in the shape for future detail views, not the strip card.
  */
 
 Module.register("MMM-FlightStatus", {
@@ -39,15 +63,47 @@ Module.register("MMM-FlightStatus", {
 		timezone: "America/Toronto",
 		flights: [], // tracked flights — used by provider mode (2.3+)
 		mock: true, // skeleton: serve mock data until the provider lands
+		// Scheduled flights departing within this window render a bright
+		// departure countdown (2.8). The node helper reads the same option
+		// for its travel-mode refresh cadence (2.7); default 60 min.
+		imminentWindow: 60,
 		animationSpeed: 1000
 	},
 
 	flightData: null,
 	error: null,
+	// Roadmap 2.7/2.8: the payload's `stale` marker (replayed lastData older
+	// than the helper's staleAfterMinutes) — consumed here only as a flag;
+	// the helper owns age detection. Rendered as a dimmed "Stale" tag.
+	stale: false,
+	// 2.8 tick bookkeeping: true while a visible card shows a live duration
+	// (imminent countdown / enroute remaining time).
+	_dynamic: false,
+	_minuteTimer: null,
 
 	start () {
 		Log.info(`Starting module: ${this.name}`);
 		this.sendSocketNotification("INIT_FLIGHT_STATUS", this.config);
+		// Roadmap 2.8: keep live durations (imminent departure countdown,
+		// enroute remaining time) honest between data refreshes. The tick
+		// only re-renders while a card actually shows one (see
+		// refreshDynamicSegments / flightHasLiveDuration).
+		this._minuteTimer = setInterval(() => this.refreshDynamicSegments(), 60 * 1000);
+	},
+
+	/** MagicMirror calls suspend() when the module is hidden — stop the tick. */
+	suspend () {
+		if (this._minuteTimer) {
+			clearInterval(this._minuteTimer);
+			this._minuteTimer = null;
+		}
+	},
+
+	/** Restart the tick when the module is shown again. */
+	resume () {
+		if (!this._minuteTimer) {
+			this._minuteTimer = setInterval(() => this.refreshDynamicSegments(), 60 * 1000);
+		}
 	},
 
 	getStyles () {
@@ -61,6 +117,10 @@ Module.register("MMM-FlightStatus", {
 	socketNotificationReceived (notification, payload) {
 		if (notification === "FLIGHT_DATA") {
 			this.flightData = payload.flights || [];
+			// Roadmap 2.7/2.8: consume the payload's `stale` flag only — the
+			// helper owns age detection (staleAfterMinutes). Fresh fetches
+			// and mock mode always carry stale: false.
+			this.stale = payload.stale === true;
 			this.error = null;
 			this.updateDom(this.config.animationSpeed);
 		} else if (notification === "FLIGHT_ERROR") {
@@ -123,6 +183,61 @@ Module.register("MMM-FlightStatus", {
 		}
 	},
 
+	/** Wall-clock "now" for duration segments; tests may pin it via `_now`. */
+	nowMs () {
+		return this._now ?? Date.now();
+	},
+
+	/** Milliseconds from `nowMs` until an ISO timestamp; null when missing/invalid. */
+	msUntil (isoString, nowMs) {
+		if (!isoString) return null;
+		const time = Date.parse(isoString);
+		if (!Number.isFinite(time)) return null;
+		return time - nowMs;
+	},
+
+	/**
+	 * Compact duration "Xh Ym" (or "Ym" under an hour), matching the
+	 * feature-doc "1h 04m remaining" style. Returns null for missing,
+	 * non-finite, or non-positive input; never renders "0m".
+	 */
+	formatDuration (ms) {
+		if (!Number.isFinite(ms) || ms <= 0) return null;
+		const total = Math.max(1, Math.round(ms / 60000));
+		const hours = Math.floor(total / 60);
+		const minutes = total % 60;
+		return hours > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}m` : `${minutes}m`;
+	},
+
+	/**
+	 * Does this flight currently display a minute-granular duration that goes
+	 * stale between data refreshes (imminent departure countdown, enroute
+	 * remaining time)? getDom() uses this to decide whether the per-minute
+	 * refreshDynamicSegments tick needs to re-render (2.8).
+	 */
+	flightHasLiveDuration (flight) {
+		if (!flight) return false;
+		if (flight.status === "scheduled") {
+			const ms = this.msUntil(flight.scheduledDeparture, this.nowMs());
+			const imminentMs = (this.config.imminentWindow ?? 60) * 60 * 1000;
+			return ms !== null && ms > 0 && ms <= imminentMs;
+		}
+		if (flight.status === "enroute") {
+			const ms = this.msUntil(flight.estimatedArrival || flight.scheduledArrival, this.nowMs());
+			return ms !== null && ms > 0;
+		}
+		return false;
+	},
+
+	/**
+	 * Per-minute tick: re-render only when a visible card shows a live
+	 * duration, so countdowns/remaining-time stay honest between data
+	 * refreshes (2.8). Wired in start() and restarted by resume().
+	 */
+	refreshDynamicSegments () {
+		if (this._dynamic) this.updateDom(0);
+	},
+
 	/**
 	 * Build the state line for a flight as an array of segments
 	 * `{ text, cls }` where `cls` is "" (inherits the dimmed state line),
@@ -136,6 +251,13 @@ Module.register("MMM-FlightStatus", {
 	 * delay magnitude with the new departure as dimmed detail. Calm states
 	 * (scheduled, departed, landed) and the unavailable fallback stay
 	 * dimmed.
+	 *
+	 * Roadmap 2.8 additions (all built from the normalized shape):
+	 * scheduled flights departing within `imminentWindow` lead with a bright
+	 * countdown (`Departs in 45m`); enroute appends a dimmed remaining-time
+	 * duration (`1h 30m remaining`); landed appends a dimmed `N min
+	 * late|early` when delayMinutes is non-zero. Every segment still
+	 * degrades independently when its field is missing.
 	 */
 	stateParts (flight) {
 		const status = flight.status || "unknown";
@@ -146,8 +268,24 @@ Module.register("MMM-FlightStatus", {
 
 		switch (status) {
 			case "scheduled": {
-				const departure = this.formatTime(flight.scheduledDeparture);
-				push(departure ? `Departure ${departure}` : "Scheduled");
+				// Roadmap 2.8 travel-imminent prominence: a departure within
+				// `imminentWindow` (default 60 min) leads with a bright
+				// countdown — the number the household needs ("when do we
+				// need to move?") — with the wall-clock time and gate as
+				// dimmed detail. Far-future flights keep the calm 2.6 line.
+				const departureMs = this.msUntil(flight.scheduledDeparture, this.nowMs());
+				const imminentMs = (this.config.imminentWindow ?? 60) * 60 * 1000;
+				const countdown = departureMs !== null && departureMs > 0 && departureMs <= imminentMs
+					? this.formatDuration(departureMs)
+					: null;
+				if (countdown) {
+					push(`Departs in ${countdown}`, "bright");
+					const departure = this.formatTime(flight.scheduledDeparture);
+					if (departure) push(departure);
+				} else {
+					const departure = this.formatTime(flight.scheduledDeparture);
+					push(departure ? `Departure ${departure}` : "Scheduled");
+				}
 				if (flight.gate) push(`Gate ${flight.gate}`);
 				break;
 			}
@@ -163,10 +301,18 @@ Module.register("MMM-FlightStatus", {
 			}
 			case "enroute": {
 				push("In flight", "bright");
-				const eta = this.formatTime(flight.estimatedArrival || flight.scheduledArrival);
+				const etaSource = flight.estimatedArrival || flight.scheduledArrival;
+				const eta = this.formatTime(etaSource);
 				// Roadmap 2.6: the ETA is the single most useful number for
 				// an in-air flight — emphasize it alongside the state word.
 				if (eta) push(`ETA ${eta}`, "bright");
+				// Roadmap 2.8: dimmed "1h 04m remaining" duration (the
+				// feature-doc target) — hidden when the ETA is past/unknown.
+				const remainingMs = this.msUntil(etaSource, this.nowMs());
+				const remaining = remainingMs !== null && remainingMs > 0
+					? this.formatDuration(remainingMs)
+					: null;
+				if (remaining) push(`${remaining} remaining`);
 				break;
 			}
 			case "delayed": {
@@ -181,6 +327,15 @@ Module.register("MMM-FlightStatus", {
 			case "landed": {
 				const arrival = this.formatTime(flight.actualArrival || flight.scheduledArrival);
 				push(arrival ? `Landed ${arrival}` : "Landed");
+				// Roadmap 2.8: dimmed completion detail — how late/early the
+				// flight actually arrived (delayMinutes is signed; null or 0
+				// renders no segment). "Landed 07:00 · 26 min late" answers
+				// "did they get in on time?" at a glance.
+				if (Number.isFinite(flight.delayMinutes) && flight.delayMinutes !== 0) {
+					push(flight.delayMinutes > 0
+						? `${flight.delayMinutes} min late`
+						: `${-flight.delayMinutes} min early`);
+				}
 				break;
 			}
 			case "cancelled": {
@@ -211,6 +366,11 @@ Module.register("MMM-FlightStatus", {
 			wrapper.textContent = "Loading…";
 			return wrapper;
 		}
+
+		// Roadmap 2.8: re-render per minute while any card shows a live
+		// duration (imminent countdown / enroute remaining time) — see
+		// refreshDynamicSegments.
+		this._dynamic = this.flightData.some((flight) => this.flightHasLiveDuration(flight));
 
 		this.flightData.forEach((flight) => {
 			const card = document.createElement("div");
@@ -250,6 +410,17 @@ Module.register("MMM-FlightStatus", {
 			card.appendChild(state);
 			wrapper.appendChild(card);
 		});
+
+		// Roadmap 2.8 stale indicator: a replayed payload older than the
+		// helper's staleAfterMinutes arrives with stale: true — render a
+		// dimmed tag so the household knows the numbers may be old. Sizing
+		// reuses the state-line token (xsmall + dimmed) — no new constants.
+		if (this.stale) {
+			const stale = document.createElement("span");
+			stale.className = "mmm-flightstatus-state mmm-flightstatus-stale dimmed";
+			stale.textContent = "Stale";
+			wrapper.appendChild(stale);
+		}
 
 		return wrapper;
 	}

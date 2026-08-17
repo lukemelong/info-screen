@@ -14,11 +14,18 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.8` — `Flight UX`
+**Current work item:** `2.9` — `Flight integration testing`
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.8: refine the flight module's at-a-glance presentation around household usefulness (ETA, delay duration, departure countdown, meaningful route summary, prominence when travel is imminent) — "a household member can understand flight state quickly without opening a detail view." The 2.7 record below documents the completed refresh/caching behavior; the 2.6 record documents the per-state presentation that 2.8 builds on. The client has not changed since 2.6 (2.7 was server-side only); the `stale` marker now rides on every FLIGHT_DATA payload as the seam for a future visual stale indicator (2.8 or 3.6).
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.9:
+test representative real/mock scenarios (upcoming, active/in flight, delayed,
+landed, provider unavailable, malformed/partial data) so the flight feature
+is stable enough to become a trusted household information source. The 2.8
+record below documents the at-a-glance flight UX (imminent countdown, enroute
+remaining time, landed late/early, stale tag); 2.9 is the first test-focused
+item — the ad-hoc /tmp test files (2.4–2.8) are the raw material, and a
+decision on formalizing them (a test framework/command) belongs to 2.9.
 
 ## Completed
 
@@ -49,6 +56,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `2.5` — Basic flight display (completed 2026-08-17; at-a-glance identity line with airline display name, per-status state lines preserved, missing fields degrade per segment — see the 2.5 record below).
 - [DONE] `2.6` — Flight state presentation (completed 2026-08-17; intentional per-state emphasis within the shared palette/type scale, bold+uppercase attention state words, live flight test — see the 2.6 record below).
 - [DONE] `2.7` — Refresh and caching behavior (completed 2026-08-17; state-aware refresh timer 120 min quiescent / 10 min travel, stale marker on replayed data, exponential error backoff 5→60 min keeping lastData — see the 2.7 record below).
+- [DONE] `2.8` — Flight UX (completed 2026-08-17; at-a-glance household-useful content: imminent departure countdown, enroute remaining time, landed late/early detail, dimmed Stale tag fed by the 2.7 payload flag, per-minute tick for live durations — see the 2.8 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -1219,11 +1227,11 @@ and the 2.6 presentation are untouched — this item was server-side only
 
 ### Notes for 2.8
 
-- **2.8 (Flight UX)** is the next item: refine the at-a-glance presentation
+- **2.8 (Flight UX)** was the next item: refine the at-a-glance presentation
   around household usefulness (ETA, delay duration, departure countdown,
-  route summary, travel-imminent prominence). The 2.7 stale marker
-  (`stale` on FLIGHT_DATA) is the seam for a visual stale indicator if 2.8
-  (or 3.6) wants one — the client currently ignores it.
+  route summary, travel-imminent prominence). The 2.7 stale marker (`stale`
+  on FLIGHT_DATA) was the seam for a visual stale indicator. The client
+  previously ignored it.
 - The live test confirms the live pipeline for the upcoming state. If the
   user wants a particular flight on the dashboard permanently, that
   is a `config/config.js` `flights[]` change — outside 2.7's scope.
@@ -1232,11 +1240,182 @@ and the 2.6 presentation are untouched — this item was server-side only
   concern. The 2.7 cadence options (`updateInterval` etc.) can be wired into
   `config/config.js` at any point — the helper already honors them.
 
+## Flight UX — 2.8 record (2026-08-17)
+
+### Outcome
+
+Client-only presentation work (roadmap 2.8): refine the at-a-glance flight
+UX around **household usefulness**, built exclusively from the normalized
+shape (no provider calls, no new fields). The 2.6 per-state presentation is
+preserved and refined; a scheduled flight departing within the imminent
+window now joins the attention states with a bright countdown; enroute adds a
+dimmed remaining-time duration; landed adds dimmed late/early detail; and a
+replayed/stale payload renders a dimmed `Stale` tag. Acceptance criterion
+("a household member can understand flight state quickly without opening a
+detail view") is exercised against the mock set's 8 states and the sparse
+QF9 case.
+
+### The 2.8 content set per status (decided from normalized fields only)
+
+| Status | 2.8 rendering | Source field(s) |
+|---|---|---|
+| `scheduled` (far-future) | `Departure 17:15 · Gate A12` (unchanged, calm) | `scheduledDeparture`, `gate` |
+| `scheduled` (**imminent** ≤ `imminentWindow` 60 min) | `DEPARTS IN 45M · 17:15 · Gate A12` (countdown **bright** = attention) | `scheduledDeparture` − now ≤ window |
+| `boarding` | `Boarding · Gate C3` (unchanged — attention lead already; no countdown to avoid clutter) | — |
+| `departed` | `Departed 07:35` (unchanged) | — |
+| `enroute` | `IN FLIGHT · ETA 09:30 · 1h 30m remaining` (remaining **dimmed**, added) | `estimatedArrival`\|`scheduledArrival` − now |
+| `delayed` | `DELAYED 47 MIN · New departure 09:47` (unchanged) | — |
+| `landed` | `Landed 07:00 · 26 min late` / `· 4 min early` (late/early **dimmed**, added) | `delayMinutes` (signed; null/0 = none) |
+| `cancelled` | `Cancelled` (unchanged) | — |
+| `unknown` | `Status unavailable` (unchanged, dimmed; QF9 safe) | — |
+| module-level | dimmed **`Stale`** tag when `FLIGHT_DATA.stale === true` | payload `stale` flag (helper owns age) |
+
+### Decisions
+
+- **Travel-imminent prominence refines the 2.6 emphasis policy (recorded in
+  `docs/ux/design-rules.md`).** A `scheduled` flight departing within
+  `imminentWindow` (default 60 min — the same client-read option the helper
+  uses for its travel-mode cadence) joins the attention states: its countdown
+  lead renders bright + bold + uppercase (`DEPARTS IN 45M`), with the wall-clock
+  time and gate as dimmed detail. Far-future scheduled, departed, landed, and
+  unknown stay dimmed. No 2.6 attention state regressed (boarding/enroute/
+  delayed/cancelled lead bright as before). The countdown only renders when
+  `0 < (scheduledDeparture − now) ≤ imminentWindow`; a past departure falls
+  back to the calm line, and a missing departure degrades to `Scheduled`.
+- **Departure countdown on `scheduled`-imminent only — not on `boarding`.**
+  Boarding already communicates attention (2.6) and adding a countdown would
+  clutter the card; the mock boarding flight (+40 min) is explicitly *not*
+  duration-driven. Recorded so it isn't re-litigated in 3.x.
+- **Enroute remaining time** (`1h 30m remaining`, compact `Xh Ym`/`Ym`
+  format matching the feature-doc "1h 04m remaining") is dimmed detail after
+  the bright ETA; hidden when the ETA is past or unknown. `formatDuration`
+  clamps at 1 min and never renders `0m`.
+- **Landed late/early** (`N min late` / `N min early`) is dimmed completion
+  detail from `delayMinutes` (signed; negative = early per the 2.4 rule);
+  `null` or `0` renders no segment (on time is the silent default).
+- **Route summary reaffirmed as the IATA codes** (`AC123 · YUL → YYZ`) — the
+  2.5 decision stands: codes are scannable at 2–3 m for the household's own
+  routes; `originName`/`destinationName` remain in the shape for detail views
+  (5.3), not the strip card.
+- **Stale indicator consumes the 2.7 flag, not `fetchedAt` age.** The client
+  stores `this.stale = payload.stale === true` and renders a dimmed `Stale`
+  tag in the module body. Age detection is the helper's job
+  (`staleAfterMinutes`); the client never measures time from `fetchedAt`.
+- **Per-minute tick keeps live durations honest.** `start()`/`resume()`
+  install a 60 s interval → `refreshDynamicSegments()` re-renders via
+  `updateDom(0)` **only while** `_dynamic` is true (any visible card has a
+  live countdown or remaining-time segment, per `flightHasLiveDuration`).
+  `suspend()` clears it. This avoids showing a stale countdown for up to the
+  10-min travel refresh cadence and avoids constant DOM churn when nothing is
+  duration-driven.
+- **No behavior change to the 2.6/2.5 state lines in the regression-test
+  cases.** The 2.5/2.6 tests build the mock set at a fixed 2026-08-17 12:00Z
+  but run `stateParts` against real wall-clock now, so the mock ETA/
+  departures are in the past and the new duration segments stay hidden — the
+  2.5/2.6 assertions pass **unchanged**. The new 2.8 test pins `m._now` for
+  full determinism.
+- **Scope honored:** client (`MMM-FlightStatus.js` + CSS) + README/design
+  docs only. No node-helper behavior change (2.7 refresh/cache/stale stays),
+  no `config/config.js` change, no new dependencies, no database/service,
+  no screenshots (AGENTS.md principle 12). The 1.6 backlog and 2.9
+  (integration testing) scope were not touched.
+
+### Files changed
+
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.js`** — header comment (2.8);
+  `defaults.imminentWindow: 60`; `stale`, `_dynamic`, `_minuteTimer` state;
+  `start()`/`suspend()`/`resume()` (minute tick lifecycle);
+  `socketNotificationReceived` captures `payload.stale`;
+  `nowMs`/`msUntil`/`formatDuration`/`flightHasLiveDuration`/
+  `refreshDynamicSegments` helpers; `stateParts` scheduled-imminent + enroute
+  remaining + landed late/early; `getDom` sets `_dynamic` and renders the
+  `Stale` tag.
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.css`** — new
+  `.mmm-flightstatus-stale { align-self: center }` rule (size/color reuse the
+  state-line + `.dimmed` tokens — no new constants); header comment updated.
+- **`modules/MMM-FlightStatus/README.md`** — Phase 2 status line, mock table,
+  new "Flight UX (roadmap 2.8)" section, `imminentWindow` config note, 2.7
+  stale-data note, roadmap notes.
+- **`docs/ux/design-rules.md`** — the 2.6 emphasis rule extended to 2.8
+  (imminent-scheduled countdown joins attention; stale tag).
+- **`docs/roadmap/work-log.md`** — this record, status, Completed list,
+  next-agent-session guidance.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓; `bash -n
+  scripts/start-mirror.sh` ✓; `node --check` on `MMM-FlightStatus.js`,
+  `node_helper.js`, `mock-data.js`, `config/config.js` ✓
+- New ad-hoc client-render test (`/tmp/test-2.8.js`, **124 assertions**,
+  DOM stub, pinned `m._now`): scheduled-imminent countdown (bright lead,
+  boundary +60/+61 min, past/absent departure, `imminentWindow` config
+  override); enroute remaining time (1h 30m/45m styles, past/absent ETA,
+  scheduledArrival fallback); landed late/early (26 late / 4 early / 0 /
+  no-time); helpers (`formatDuration` incl. zero-pad & 1-min clamp,
+  `msUntil`, `nowMs` default + pin); `flightHasLiveDuration` (all states +
+  config override + null); `refreshDynamicSegments` (re-renders only when
+  dynamic); 2.6 emphasis policy incl. imminent-scheduled now attention; 2.5/2.6
+  unchanged-line regressions; 2.5 identity regression; getDom full mock set
+  (enroute line + spans, `_dynamic`, QF9 safe); real-now behavior (2.6 lines
+  preserved); stale tag (present/absent, dimmed, cards unaffected);
+  socketNotificationReceived stale capture + regressions; degraded 3-flight
+  strip; CSS conventions (stale rule present, no new hex, font-size count
+  still 2, `.bright` rule intact); lifecycle wiring (start/suspend/resume
+  reference the tick) ✓
+- Regressions **unchanged**: `/tmp/test-2.6.js` **87 assertions** ✓,
+  `/tmp/test-2.5.js` **64 assertions** ✓; helper `/tmp/test-2.7.js`
+  **79 assertions** ✓ (server-side untouched — passes unchanged),
+  `/tmp/test-2.4.js` **50 assertions** ✓
+- `npm run config:check` (MagicMirror, `js/check_config.js`, Node 26.1.0) in
+  **dev** (module absent), **mock** (`FLIGHT_STATUS_MOCK=1`, no key → present,
+  `mock:true`), and **provider** (`AEROAPI_KEY=dummy` → present, `mock:false`)
+  ✓
+- Full server run, **mock** (`env -u AEROAPI_KEY FLIGHT_STATUS_MOCK=1`
+  `node ./serveronly`, Node 26.1.0): HTTP 200 ✓; `Module helper loaded:
+  MMM-FlightStatus` ✓; socket round-trip `FLIGHT_DATA` (source `mock`,
+  `stale:false`, 8 flights) ✓; served `/modules/MMM-FlightStatus/
+  MMM-FlightStatus.js` contains the 2.8 helpers (#28 markers) ✓; served CSS
+  has the stale rule ✓; served `/config/` shows `bottom_bar`, header
+  "Flights", `mock:true`, 2 flights ✓; no server-log errors ✓
+- Full server run, **provider** (real `.env` key, `node ./serveronly`): HTTP
+  200 ✓; round-trip source `aeroapi`, `stale:false`, 2 flights (AC123 +
+  WS654) ✓; served `/config/` `mock:false` ✓; log
+  "next provider refresh in 120 min (state cadence)" (quiescent — AC123 far-
+  scheduled, WS654 unknown) ✓; **warm reconnect probe** (expected 2):
+  replay first (same `fetchedAt`, `stale:false` — seconds old) then refetch —
+  confirming the 2.7 replay/stale wire contract the 2.8 client consumes ✓; no
+  server-log errors ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12). The countdown brightness,
+  the dimmed remaining/late-early segments, and the `Stale` tag need a human
+  look.
+
+### Notes for 2.9
+
+- **2.9 (Flight integration testing)** is the next item: test representative
+  real/mock scenarios — upcoming, active/in flight, delayed, landed, provider
+  unavailable, malformed/partial data — so the flight feature is stable enough
+  to become a trusted household information source.
+- The ad-hoc /tmp suites (test-2.4=50, 2.5=64, 2.6=87, 2.7=79, 2.8=124) are
+  the raw material. A 2.9 decision is whether to formalize them (a test
+  command/framework, e.g. a `test` npm script or a `test/` dir in the module)
+  — no dependency was added yet for this; adding a dev dependency would be a
+  decision for 2.9, and 2.9 is explicitly allowed to add one if it earns it.
+- 2.9 can also cover the mock set's full state coverage end-to-end and the
+  live AC123/WS654 pipeline; the current `config/config.js` `flights[]`
+  (AC123, WS654) are the reference.
+- The 2.7 cadence options (`updateInterval`, `activeUpdateInterval`,
+  `imminentWindow`, `staleAfterMinutes`, error backoff) are still **not wired
+  into `config/config.js`** — the defaults are operative. Wiring them (or
+  leaving mock mode on) is a separate question from 2.9.
+
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.8`.
-2. The current work item is **2.8 — `Flight UX`**, status TODO. 2.1–2.7 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), 2.6 (intentional per-state presentation incl. the live flight test), and 2.7 (state-aware refresh 120 min quiescent / 10 min travel, stale marker, error backoff — server-side only; the client is unchanged since 2.6) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.8 refines the client presentation around household usefulness (ETA, delay duration, departure countdown, route summary, travel-imminent prominence) — client `MMM-FlightStatus.js` + CSS work. Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.9`.
+2. The current work item is **2.9 — `Flight integration testing`**, status TODO. 2.1–2.8 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), 2.6 (intentional per-state presentation incl. the live flight test), 2.7 (state-aware refresh 120 min quiescent / 10 min travel, stale marker, error backoff — server-side only), and 2.8 (flight UX: imminent departure countdown, enroute remaining time, landed late/early, dimmed Stale tag, per-minute tick — client + CSS only) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.9 tests representative real/mock scenarios (upcoming, active/in flight, delayed, landed, provider unavailable, malformed/partial data) so the flight feature becomes a trusted household source; the ad-hoc /tmp suites (2.4–2.8) are the raw material. Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -1250,7 +1429,7 @@ and the 2.6 presentation are untouched — this item was server-side only
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.8). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.9). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.

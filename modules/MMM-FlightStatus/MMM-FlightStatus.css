@@ -5,6 +5,10 @@
  * the same gap rhythm as the commute strip. No new sizes/colors/gaps — the
  * .bright / .dimmed classes are MagicMirror globals that resolve to
  * --color-text-bright / --color-text-dimmed from config/custom.css.
+ *
+ * Roadmap 2.8 added the module-scoped .mmm-flightstatus-stale rule below
+ * (align-self only — the tag's size/color reuse the state-line and .dimmed
+ * tokens). No other sizes/colors/gaps were introduced.
  */
 
 /* Horizontal strip, centered, wrapping — mirrors .MMM-Commute .mmm-commute. */
@@ -45,4 +49,14 @@
 .MMM-FlightStatus .mmm-flightstatus-state .bright {
 	font-weight: 600;
 	text-transform: uppercase;
+}
+
+/* Roadmap 2.8: dimmed "Stale" tag rendered when the payload's stale flag is
+ * set (replayed data older than the helper's staleAfterMinutes — the helper
+ * owns age detection). Sizing intentionally reuses the state-line token
+ * (xsmall + dimmed, set via the shared .mmm-flightstatus-state / .dimmed
+ * classes on the element) so no new sizes/colors are introduced; this rule
+ * only seats the tag vertically in the strip next to the flight cards. */
+.MMM-FlightStatus .mmm-flightstatus-stale {
+	align-self: center;
 }

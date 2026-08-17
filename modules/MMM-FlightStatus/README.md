@@ -19,7 +19,7 @@ delayed, actual time for departed/landed). Missing fields degrade per
 segment — a flight without an airline simply drops the prefix (e.g.
 `AC123 · YUL → YYZ`) and never breaks layout.
 
-**Phase 2 status (roadmap 2.6/2.7):** the module loads and, depending on
+**Phase 2 status (roadmap 2.6/2.7/2.8):** the module loads and, depending on
 configuration, serves either **live FlightAware AeroAPI data** (provider mode)
 or the deterministic **mock data** set covering every flight state (mock
 mode). Provider responses are fully normalized onto the internal statuses,
@@ -28,6 +28,10 @@ at-a-glance content (2.5) with an intentional per-state presentation (2.6).
 The node helper now **refreshes the provider on a state-aware timer, keeps
 last-known data (marked stale) through provider failures, and backs off
 exponentially on errors** (2.7) — see "Refresh and caching behavior (2.7)".
+The client adds the **household-useful at-a-glance content** (2.8): a bright
+departure countdown for flights departing within the imminent window,
+enroute remaining time, landed late/early detail, and a dimmed "Stale" tag
+when the payload is stale — see "Flight UX (roadmap 2.8)".
 
 ## Security
 
@@ -83,7 +87,7 @@ if (process.env.AEROAPI_KEY || process.env.FLIGHT_STATUS_MOCK === "1") {
 | `flights` | array | `[]` | Tracked flights: `{ id, origin, destination }` — `id` is the flight ident queried on AeroAPI (IATA or ICAO, e.g. `AC123`). Mock mode serves its own state-coverage set |
 | `updateInterval` | number (min) | `120` | Quiescent refresh cadence (2.7): no flight is travel-relevant (far-future scheduled / landed / cancelled / unknown). See "Refresh and caching behavior (2.7)" for the budget reconciliation |
 | `activeUpdateInterval` | number (min) | `10` | Travel-mode refresh cadence (2.7): any flight is boarding / departed / enroute / delayed, or scheduled to depart within `imminentWindow` |
-| `imminentWindow` | number (min) | `60` | A `scheduled` flight departing within this window counts as travel-relevant → travel-mode cadence (2.7) |
+| `imminentWindow` | number (min) | `60` | A `scheduled` flight departing within this window counts as travel-relevant → travel-mode cadence (2.7); the **client uses the same window** to render a bright departure countdown on that flight (2.8) |
 | `staleAfterMinutes` | number (min) | `15` | Age of the last successful provider fetch after which replayed data is marked `stale: true` (2.7) |
 | `errorBackoffInitialMinutes` | number (min) | `5` | First retry delay after a provider failure; doubles per consecutive failure (2.7) |
 | `errorBackoffMaxMinutes` | number (min) | `60` | Error-backoff cap — consecutive failures never retry faster than this (2.7) |
@@ -213,7 +217,7 @@ The mock set covers every Phase 2 functional state:
 | `scheduled` (upcoming) | AC123 YUL → YYZ | `Air Canada · AC123 · YUL → YYZ` / `Departure 18:30 · Gate B12` |
 | `boarding` | WS654 YOW → YYC | `WestJet · WS654 · YOW → YYC` / `Boarding · Gate C3` |
 | `departed` | AC456 YYZ → YOW | `Air Canada · AC456 · YYZ → YOW` / `Departed 18:05` |
-| `enroute` | AC118 YUL → YVR | `Air Canada · AC118 · YUL → YVR` / `In flight · ETA 19:12` |
+| `enroute` | AC118 YUL → YVR | `Air Canada · AC118 · YUL → YVR` / `In flight · ETA 19:12 · 1h 30m remaining` |
 | `delayed` | UA712 YOW → EWR | `United · UA712 · YOW → EWR` / `Delayed 47 min · New departure 19:17` |
 | `landed` | LH447 FRA → YOW | `Lufthansa · LH447 · FRA → YOW` / `Landed 20:13` |
 | `cancelled` | AC888 YYZ → YUL | `Air Canada · AC888 · YYZ → YUL` / `Cancelled` |
@@ -252,6 +256,49 @@ magnitude is part of the bright lead with the new departure as dimmed detail.
 The module-level error path (provider down / no data) is handled by the client
 too: `FLIGHT_ERROR` with no data on screen renders a dimmed
 `Flight status unavailable` — the dashboard never breaks.
+
+## Flight UX (roadmap 2.8)
+
+Household-useful at-a-glance content, built **only from the normalized shape**
+(no provider calls, no new fields). The 2.6 state lines above remain, with
+these refinements and additions:
+
+| Status | 2.8 change | Renders as |
+|--------|-----------|------------|
+| `scheduled` — **imminent** (departure within `imminentWindow`, default 60 min) | The departure countdown becomes the bright lead (`DEPARTS IN 45M`); wall-clock time and gate stay dimmed detail | `Departs in 45m · 17:15 · Gate A12` |
+| `scheduled` — far-future | unchanged (calm dimmed 2.6 line) | `Departure 17:15 · Gate A12` |
+| `boarding` / `departed` / `delayed` / `cancelled` / `unknown` | unchanged (2.6 presentation preserved; boarding keeps its attention lead — a countdown would clutter it) | — |
+| `enroute` | adds a dimmed **remaining-time** duration after the bright ETA (the feature-doc "1h 04m remaining" target); hidden when the ETA is past or unknown | `In flight · ETA 09:30 · 1h 30m remaining` |
+| `landed` | adds a dimmed **late/early** detail when `delayMinutes` is non-zero (signed; negative = early); null or 0 renders no segment | `Landed 07:00 · 26 min late` / `· 4 min early` |
+
+Other 2.8 decisions:
+
+- **Travel-imminent prominence is an emphasis-policy refinement (2.6 → 2.8):**
+  an imminent `scheduled` flight joins the attention states (bright + bold +
+  uppercase countdown lead) because "we need to move soon" is exactly when the
+  household needs the flight at a glance. Far-future scheduled, departed,
+  landed, and unknown stay dimmed — no 2.6 attention state regressed
+  (boarding/enroute/delayed/cancelled lead bright as before).
+- **Route summary stays the IATA codes** (`AC123 · YUL → YYZ` — the 2.5
+  decision, reaffirmed): codes are the scannable form at 2–3 m for the
+  household's own routes; `originName`/`destinationName` remain in the shape
+  for future detail views (5.3), not the strip card.
+- **Stale indicator:** when `FLIGHT_DATA` carries `stale: true` (a replayed
+  payload older than the helper's `staleAfterMinutes` — the helper owns age
+  detection; the client never measures fetchedAt age itself), the module body
+  renders a dimmed **`Stale`** tag after the flight cards. Sizing reuses the
+  state-line token (xsmall + dimmed) — no new CSS constants.
+- **Live durations stay honest:** a per-minute tick
+  (`refreshDynamicSegments`, wired in `start()`/`resume()`, cleared in
+  `suspend()`) re-renders the module **only while** a visible card shows a
+  minute-granular duration (imminent countdown or enroute remaining time), so
+  the numbers track the clock between data refreshes without constant DOM
+  churn.
+
+The 2.8 content degrades exactly like everything else: a scheduled flight
+without a departure time shows `Scheduled` (never a countdown), an enroute
+flight without an ETA shows `In flight`, a landed flight without delay data
+shows `Landed HH:mm`, and the sparse QF9 case is untouched.
 
 ## Refresh and caching behavior (2.7)
 
@@ -301,10 +348,9 @@ Every `FLIGHT_DATA` payload carries a **`stale` marker** (new in 2.7;
   fetch is older than `staleAfterMinutes` (default **15 min**); `false`
   otherwise. The replay always keeps the true `fetchedAt`.
 
-The **client renders replayed data as ordinary data** in 2.7 (no client
-change in this item — hard scope rule); the *visual* stale indicator is
-future client work (2.8/3.6). The data-level marker is the server-side seam:
-the age of last-known data is always identifiable on the wire.
+The **client consumes the flag since 2.8**: `stale: true` renders the dimmed
+`Stale` tag (see "Flight UX (roadmap 2.8)"). The client never measures
+`fetchedAt` age itself — the helper owns age detection.
 
 ### Provider errors and backoff
 
@@ -358,7 +404,13 @@ the age of last-known data is always identifiable on the wire.
   timer (120 min quiescent / 10 min travel, config-driven with documented
   defaults), `stale` marker on replayed lastData, exponential error backoff
   (5 → 60 min cap) that keeps the last good payload, and `lastData` as the
-  short-lived in-process cache. No client/config changes — the visual stale
-  indicator is future client work (2.8/3.6); the helper reads cadence options
-  from the module config with the defaults above, and `config/config.js` was
-  not wired yet.
+  short-lived in-process cache. No client/config changes — the helper reads
+  cadence options from the module config with the defaults above, and
+  `config/config.js` was not wired yet.
+- **2.8 (this session)** — flight UX: household-useful at-a-glance content —
+  a bright departure countdown when a scheduled flight is within the imminent
+  window (travel-imminent prominence), dimmed enroute remaining time
+  (`1h 30m remaining`), dimmed landed late/early detail, and a dimmed `Stale`
+  tag fed by the 2.7 payload flag (see "Flight UX (roadmap 2.8)" above). A
+  per-minute tick keeps live durations honest. Client + CSS only; no
+  node-helper/provider/config changes.
