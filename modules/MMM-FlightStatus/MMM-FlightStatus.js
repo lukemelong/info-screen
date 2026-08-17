@@ -2,8 +2,16 @@
  *
  * Renders one compact card per tracked flight, e.g.:
  *
- *   AC123 · YUL → YYZ
- *   In flight · ETA 19:12
+ *   Air Canada · AC123 · YUL → YYZ
+ *   Departure 18:30 · Gate B12
+ *
+ * Roadmap 2.5: the identity line shows the airline display name (dimmed
+ * prefix — supporting context), flight number, and origin → destination
+ * (IATA codes; scannable at a glance). The state line carries the current
+ * state and the operative time for that state (scheduled time for upcoming
+ * flights, ETA for in-flight, new departure for delayed, actual for
+ * departed/landed). Missing fields degrade per segment — an airline-less
+ * flight simply drops the prefix and the line reads "AC123 · YUL → YYZ".
  *
  * The display depends only on the normalized flight shape produced by the
  * node helper (see mock-data.js): `status` is one of scheduled / boarding /
@@ -60,13 +68,30 @@ Module.register("MMM-FlightStatus", {
 	/* ---- Formatting helpers (pure, no DOM) ---- */
 
 	/**
-	 * "AC123 · YUL → YYZ" — never throws; missing fields degrade to "?".
+	 * Build the identity line for a flight as an array of segments
+	 * `{ text, cls }` (same convention as stateParts). Roadmap 2.5: the
+	 * airline display name leads as a dimmed prefix (supporting context),
+	 * then the flight identity `AC123 · YUL → YYZ` at the base color.
+	 * Never throws: missing fields degrade per segment — no airline means
+	 * no prefix (the line still reads "AC123 · YUL → YYZ"), a missing
+	 * flight number falls back to the id, then "Unknown flight", and a
+	 * missing origin/destination degrades to "?".
 	 */
-	flightLabel (flight) {
+	identityParts (flight) {
+		const parts = [];
+		const push = (text, cls = "") => {
+			if (text) parts.push({ text, cls });
+		};
+
+		const airline = (flight.airline || "").trim();
+		if (airline) push(airline, "dimmed");
+
 		const number = flight.flightNumber || flight.id || "Unknown flight";
 		const origin = flight.origin || "?";
 		const destination = flight.destination || "?";
-		return `${number} · ${origin} → ${destination}`;
+		push(`${number} · ${origin} → ${destination}`);
+
+		return parts;
 	},
 
 	/**
@@ -175,7 +200,18 @@ Module.register("MMM-FlightStatus", {
 
 			const main = document.createElement("div");
 			main.className = "mmm-flightstatus-main";
-			main.textContent = this.flightLabel(flight);
+			this.identityParts(flight).forEach((part, index) => {
+				if (index > 0) {
+					const separator = document.createElement("span");
+					separator.className = "mmm-flightstatus-sep";
+					separator.textContent = " · ";
+					main.appendChild(separator);
+				}
+				const span = document.createElement("span");
+				span.className = part.cls;
+				span.textContent = part.text;
+				main.appendChild(span);
+			});
 
 			const state = document.createElement("div");
 			state.className = "mmm-flightstatus-state";

@@ -7,16 +7,25 @@ It renders one compact two-line card per flight, e.g.:
 
 ```
 Flights
-AC123 · YUL → YYZ     AC118 · YUL → YVR     UA712 · YOW → EWR
-Departure 18:30       In flight · ETA 19:12  Delayed 47 min · New departure 19:17
+Air Canada · AC123 · YUL → YYZ     Air Canada · AC118 · YUL → YVR     United · UA712 · YOW → EWR
+Departure 18:30                    In flight · ETA 19:12             Delayed 47 min · New departure 19:17
 ```
 
-**Phase 2 status (roadmap 2.4):** the module loads and, depending on
+The identity line (roadmap 2.5) shows the **airline display name** as a dimmed
+prefix, then the flight number and `origin → destination` IATA codes; the
+state line carries the current state and the operative time for that state
+(scheduled time for upcoming flights, ETA for in-flight, new departure for
+delayed, actual time for departed/landed). Missing fields degrade per
+segment — a flight without an airline simply drops the prefix (e.g.
+`AC123 · YUL → YYZ`) and never breaks layout.
+
+**Phase 2 status (roadmap 2.5):** the module loads and, depending on
 configuration, serves either **live FlightAware AeroAPI data** (provider mode)
 or the deterministic **mock data** set covering every flight state (mock
 mode). Provider responses are fully normalized onto the internal statuses,
-with airline display names and delay reasoning (2.4). Polling/caching (2.7) is
-not yet — see "Roadmap notes".
+with airline display names and delay reasoning (2.4), and the client renders
+the at-a-glance content (2.5). Intentional per-state presentation is 2.6;
+polling/caching (2.7) is not yet — see "Roadmap notes".
 
 ## Security
 
@@ -186,14 +195,14 @@ The mock set covers every Phase 2 functional state:
 
 | Status | Flight | Renders as |
 |--------|--------|------------|
-| `scheduled` (upcoming) | AC123 YUL → YYZ | `Departure 18:30 · Gate B12` |
-| `boarding` | WS654 YOW → YYC | `Boarding · Gate C3` |
-| `departed` | AC456 YYZ → YOW | `Departed 18:05` |
-| `enroute` | AC118 YUL → YVR | `In flight · ETA 19:12` |
-| `delayed` | UA712 YOW → EWR | `Delayed 47 min · New departure 19:17` |
-| `landed` | LH447 FRA → YOW | `Landed 20:13` |
-| `cancelled` | AC888 YYZ → YUL | `Cancelled` |
-| `unknown` | QF9 PER → LHR | `Status unavailable` |
+| `scheduled` (upcoming) | AC123 YUL → YYZ | `Air Canada · AC123 · YUL → YYZ` / `Departure 18:30 · Gate B12` |
+| `boarding` | WS654 YOW → YYC | `WestJet · WS654 · YOW → YYC` / `Boarding · Gate C3` |
+| `departed` | AC456 YYZ → YOW | `Air Canada · AC456 · YYZ → YOW` / `Departed 18:05` |
+| `enroute` | AC118 YUL → YVR | `Air Canada · AC118 · YUL → YVR` / `In flight · ETA 19:12` |
+| `delayed` | UA712 YOW → EWR | `United · UA712 · YOW → EWR` / `Delayed 47 min · New departure 19:17` |
+| `landed` | LH447 FRA → YOW | `Lufthansa · LH447 · FRA → YOW` / `Landed 20:13` |
+| `cancelled` | AC888 YYZ → YUL | `Air Canada · AC888 · YYZ → YUL` / `Cancelled` |
+| `unknown` | QF9 PER → LHR | `Qantas · QF9 · PER → LHR` / `Status unavailable` |
 
 Times are computed relative to the current time (so values are always
 plausible), but the **states are fixed**, making rendering deterministic.
@@ -227,8 +236,12 @@ too: `FLIGHT_ERROR` with no data on screen renders a dimmed
   `departure_delay`-preferred delay rule, and the most-relevant-occurrence
   pick (in-air → disrupted-uncompleted → next upcoming → most recent
   completed).
-- **2.5/2.6** — at-a-glance display requirements and intentional per-state
-  presentation (the current state lines are the starting point).
+- **2.5 (this session)** — at-a-glance display: the airline display name
+  (dimmed prefix), flight number, origin → destination, scheduled time, and
+  current state per flight, with missing fields degrading per segment (no
+  broken layout — the QF9 sparse case proves the pattern).
+- **2.6** — intentional per-state presentation (the current state lines are
+  the starting point).
 - **2.7** — refresh interval, stale-data handling, and rate limits (must stay
   well within the AeroAPI Personal free credit — see ADR-010). The helper
   intentionally has no timers yet.

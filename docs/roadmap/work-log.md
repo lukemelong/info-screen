@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.5` — `Basic flight display`
+**Current work item:** `2.6` — `Flight state presentation`
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.5: display at minimum airline, flight number, origin, destination, scheduled time, and current state for each tracked flight, at-a-glance readable, with missing fields never breaking layout. The 2.4 record below documents the fully normalized internal shape the client can now rely on (display names, per-status lines, delayMinutes).
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.6: give each meaningful flight state (upcoming, boarding, departed, enroute, delayed, landed, cancelled, unavailable/error) an **intentional presentation** — the per-status state lines from 2.2/2.5 are the starting point; 2.6 refines them (and can draw on the `estimatedDeparture`/`delayMinutes`/`position` seams). The 2.5 record below documents the current rendering and its validation.
 
 ## Completed
 
@@ -46,6 +46,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `2.2` — `MMM-FlightStatus` module skeleton (completed 2026-08-17; mock-data path + node-helper seams — see the 2.2 record below).
 - [DONE] `2.3` — Flight provider integration (completed 2026-08-17; AeroAPI lookup server-side, FLIGHT_DATA/FLIGHT_ERROR, minimal mechanical mapping — see the 2.3 record below).
 - [DONE] `2.4` — Normalize flight state (completed 2026-08-17; full status normalization, airline names, delay rule, most-relevant-occurrence pick — see the 2.4 record below).
+- [DONE] `2.5` — Basic flight display (completed 2026-08-17; at-a-glance identity line with airline display name, per-status state lines preserved, missing fields degrade per segment — see the 2.5 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -876,11 +877,120 @@ internal `delayed` status.
   line), and `delayMinutes` (negative = early) are all present in the shape
   for 2.5/2.6/2.8 to consume.
 
+## Basic flight display — 2.5 record (2026-08-17)
+
+### Outcome
+
+Client-only display work (roadmap 2.5): the identity line of each flight card
+now shows the **airline display name** as a dimmed prefix, then the flight
+number and `origin → destination` IATA codes — e.g.
+`Air Canada · AC123 · YUL → YYZ`. The per-status state lines from 2.2 are
+preserved unchanged (they already cover every internal status and carry the
+operative time for that state: scheduled time for upcoming, ETA for
+in-flight, new departure for delayed, actual time for departed/landed).
+Missing fields degrade **per segment** — a flight without an airline simply
+drops the prefix (the line still reads `AC123 · YUL → YYZ`), so layout never
+breaks. No node-helper/provider/config changes (2.4's contract and modes are
+untouched).
+
+### Files changed
+
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.js`** — `flightLabel()`
+  replaced by `identityParts()` (segments `{text, cls}`, same convention as
+  `stateParts`): airline prefix first (`dimmed`), then
+  `flightNumber|id|"Unknown flight" · origin|"?" → destination|"?"`.
+  `getDom()` renders the identity line with spans + the existing separator
+  pattern (airline span gets MM's global `.dimmed`, so it resolves to
+  `--color-text-dimmed` — no new CSS). Header comment updated.
+- **`modules/MMM-FlightStatus/README.md`** — two-line card example, mock
+  table ("Renders as" now shows identity + state lines), Phase 2 status line,
+  and roadmap notes updated for 2.5.
+- **`modules/MMM-FlightStatus/MMM-FlightStatus.css`** — **unchanged** (the
+  airline uses the existing `.dimmed` global and the existing separator
+  pattern; no new sizes/colors/gaps per design-rules.md).
+
+### Decisions
+
+- **Airline placement:** dimmed prefix in the identity line
+  (`Air Canada · AC123 · YUL → YYZ`). Rationale: the flight number + route
+  remain the identity anchor (feature-doc examples lead with the number);
+  the airline is supporting context, so it renders at the Tier-3 secondary
+  level via MM's `.dimmed` class rather than competing with the identity.
+  Refinement (e.g. airline-only header lines) belongs to 2.6/2.8.
+- **Origin/destination stay as IATA codes.** The codes are the scannable
+  at-a-glance form for a 2–3 m viewing distance and match the 2.2–2.4
+  established rendering. `originName`/`destinationName` remain in the shape
+  for detail views (2.8/5.3), not the strip card.
+- **Scheduled time = the scheduled state's operative time** (`Departure
+  HH:mm`), per the 2.2 state lines; other states show their own operative
+  time (ETA / new departure / actual). This satisfies the roadmap 2.5
+  "scheduled time" requirement without cluttering every card; intentional
+  per-state presentation is 2.6.
+- **Missing-field rule unchanged in spirit:** every segment degrades
+  independently (airline → prefix dropped; flightNumber → id → "Unknown
+  flight"; origin/destination → "?"; times → shorter state line; QF9 sparse
+  `unknown` case unchanged). The client still never throws.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓
+- `node --check` on `MMM-FlightStatus.js`, `mock-data.js`, `node_helper.js`,
+  `config/config.js` ✓
+- Ad-hoc client-render test with DOM stub (`/tmp/test-2.5.js`, **64
+  assertions**): airline prefix placement + dimmed class; missing-airline
+  (no prefix, no leading separator, no stray dimmed class) / whitespace-
+  only-airline / missing-number → id → "Unknown flight" / missing
+  origin+destination → "?"; all 8 per-status state lines byte-for-byte
+  (fixed `now` = 2026-08-17T12:00:00Z, Toronto EDT); `.bright` emphasis
+  policy unchanged (boarding/enroute/delayed/cancelled lead bright;
+  scheduled/unknown dimmed); missing-time degradation ("Scheduled" /
+  "Delayed" / "In flight" / "Landed"); `formatTime` (UTC → Toronto HH:mm
+  24h, null/empty/invalid → null, no throw); `getDom` full mock set (8
+  cards, state-<status> classes, identity + state line text, sparse QF9
+  safe); loading/error/last-good-kept states; 3-flight degradation strip
+  (missing airline + missing time + bare flight) renders without breaking;
+  socket notification handling (FLIGHT_DATA clears error + updates; 
+  FLIGHT_ERROR keeps last-good on screen, updates only when nothing to
+  show) ✓
+- 2.4 regression: `/tmp/test-2.4.js` (50 assertions, node helper) still
+  passes ✓
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1`), and **provider**
+  (`AEROAPI_KEY=dummy`) ✓
+- Full server run, mock (`FLIGHT_STATUS_MOCK=1`, no key): HTTP 200 ✓;
+  `Module helper loaded: MMM-FlightStatus` + `All module helpers loaded` ✓;
+  socket.io round-trip `FLIGHT_DATA` (source `mock`, 8 flights, all
+  statuses, `airline` display names present) ✓; no server-log errors ✓
+- Full server run, provider (real `.env` key): HTTP 200 ✓; round-trip →
+  `FLIGHT_DATA` (source `aeroapi`): **AC123 → today's scheduled flight,
+  airline "Air Canada", YYZ → YVR, 2026-08-17 22:30Z, delay 0, gate D22**
+  and **WS654 → unknown** (no provider data; `airline: null` — exercises the
+  client's missing-airline degradation live) ✓; only expected WS654 warning
+  in the log ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12).
+
+### Notes for 2.6
+
+- The identity line and state lines are now the full at-a-glance content for
+  2.5; **2.6 (Flight state presentation)** should make each meaningful state
+  intentionally presented rather than the conservative default the skeleton
+  established. The `estimatedDeparture` ("New departure"), `delayMinutes`
+  (negative = early), `gate`/`terminal`, and `position` (5.5) seams are all
+  present in the shape to draw on.
+- The `.bright` emphasis policy (boarding/enroute/delayed/cancelled lead
+  bright; everything else dimmed) is the 2.2 decision that 2.6 may refine —
+  record any change in this log and `docs/ux/design-rules.md` if it becomes
+  a durable rule.
+
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.5`.
-2. The current work item is **2.5 — `Basic flight display`**, status TODO. 2.1–2.4 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), and 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.5 is the at-a-glance display work (airline, flight number, origin, destination, scheduled time, current state). Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.6`.
+2. The current work item is **2.6 — `Flight state presentation`**, status TODO. 2.1–2.5 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), and 2.5 (at-a-glance identity line with airline, per-status state lines) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.6 makes each meaningful state intentionally presented. Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -888,13 +998,13 @@ internal `delayed` status.
    - `top_bar`: clock (24h, America/Toronto) — time + date, the Tier 1 anchor
    - `top_left`: weather current (Tier 1), weather forecast (Tier 2, Ottawa, openmeteo)
    - `top_right`: calendar (conditional on ICS_URL, max 10 entries)
-   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; live provider mode when `mock:false` + key, mock otherwise) — see the 2.2/2.3/2.4 records
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; live provider mode when `mock:false` + key, mock otherwise) — see the 2.2/2.3/2.4/2.5 records
    - `bottom_left`: updatenotification (only renders when an MM update exists)
    - `lower_third` / `bottom_bar`: compliments and newsfeed are **disabled: true** placeholders
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.5). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.6). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.
