@@ -6,7 +6,8 @@
 #   1. Load secrets from .env (git-ignored) into the environment.
 #   2. Copy the canonical config (config/config.js) into the vendored
 #      MagicMirror install.
-#   3. Activate the pinned Node version and start MagicMirror.
+#   3. Sync custom modules (modules/) into MagicMirror/modules/.
+#   4. Activate the pinned Node version and start MagicMirror.
 #
 # Modes:
 #   npm start     -> prod (default): requires .env with ICS_URL
@@ -33,7 +34,8 @@ elif [[ "${MODE}" != "dev" ]]; then
 	exit 1
 fi
 
-# In prod mode, require ICS_URL (the only secret the dashboard currently needs).
+# In prod mode, require ICS_URL. GOOGLE_MAPS_API_KEY is optional: when it is
+# set, the commute module is included; when it is absent, the module is omitted.
 # In dev mode, a missing ICS_URL is fine — the calendar module is skipped.
 if [[ "${MODE}" != "dev" && -z "${ICS_URL:-}" ]]; then
 	echo "ERROR: ICS_URL is not set in ${ENV_FILE}." >&2
@@ -49,7 +51,22 @@ if [[ ! -f "${CONFIG_SRC}" ]]; then
 fi
 cp "${CONFIG_SRC}" "${CONFIG_DST}"
 
-# 3. Activate pinned Node version (see .nvmrc) and start the server.
+# 3. Sync custom modules from the repo into the vendored MagicMirror install.
+#    Only directories under modules/ are copied, so third-party modules placed
+#    directly in MagicMirror/modules/ are left untouched.
+MODULES_SRC="${REPO_ROOT}/modules"
+MODULES_DST="${REPO_ROOT}/MagicMirror/modules"
+if [[ -d "${MODULES_SRC}" ]]; then
+	for mod in "${MODULES_SRC}/"*; do
+		if [[ -d "${mod}" ]]; then
+			mod_name="$(basename "${mod}")"
+			rm -rf "${MODULES_DST}/${mod_name}"
+			cp -R "${mod}" "${MODULES_DST}/${mod_name}"
+		fi
+	done
+fi
+
+# 4. Activate pinned Node version (see .nvmrc) and start the server.
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [[ -s "${NVM_DIR}/nvm.sh" ]]; then
 	# shellcheck disable=SC1091

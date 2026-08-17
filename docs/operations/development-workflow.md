@@ -39,15 +39,23 @@ The check verifies Node and npm against the required range and exits non-zero on
 ### Secrets and environment variables
 
 - Secrets are **server-side only** and must never be committed or shipped to display clients.
-- Local overrides go in `.env` (git-ignored). When the first real secret is required, commit a `.env.example` template with placeholder values only.
+- Local overrides go in `.env` (git-ignored); the committed `.env.example` documents each required variable by name.
+  - `ICS_URL` — Google Calendar private ICS feed (calendar module).
+  - `GOOGLE_MAPS_API_KEY` — Google Maps Distance Matrix API key (MMM-Commute module).
 - Document required secrets by name, never by value (see `docs/architecture/data-and-integration.md`).
-- Never hard-code credentials in browser-side module code.
+- Never hard-code credentials in browser-side module code. The commute key is read server-side via `process.env.GOOGLE_MAPS_API_KEY` in the module's `node_helper.js` and is never present in the client config.
+
+### Custom modules
+
+- Custom modules live under `modules/` at the repo root (version-controlled).
+- `scripts/start-mirror.sh` copies each directory under `modules/` into the vendored `MagicMirror/modules/` install at startup (leaving third-party modules installed directly in `MagicMirror/modules/` untouched).
+- The first custom module is `modules/MMM-Commute` (see its `README.md` for configuration and API-key setup).
 
 ### Formatting / linting / testing
 
-- Not yet introduced — there is no custom code yet (Phase 0).
-- Planned for when the first custom module is written (Phase 2): ESLint (flat config) + Prettier for style; a Node test runner (e.g., Vitest) for unit tests.
-- Conventions will be added to this document when the first custom code lands.
+- The first custom module (`MMM-Commute`) landed in Phase 1.4. It follows MagicMirror's existing code style and was validated with ad-hoc unit + socket.io integration scripts rather than a committed test suite.
+- Formal tooling is still deferred to Phase 2 (first substantial custom feature): ESLint (flat config) + Prettier for style; a Node test runner (e.g., Vitest) for unit tests.
+- Conventions will be added to this document when that tooling is introduced.
 
 ## Running MagicMirror locally (Phase 0.3)
 
@@ -73,10 +81,11 @@ npm run dev                              # dev: tolerates missing .env/ICS_URL (
 # Ctrl+C to stop
 ```
 
-Both commands run `scripts/start-mirror.sh` in **server-only mode** (no Electron full-screen window). They source `.env` (git-ignored) for secrets, copy the canonical `config/config.js` into the vendored `MagicMirror/` install, activate the pinned Node version via nvm, and serve at `http://localhost:8080`.
+Both commands run `scripts/start-mirror.sh` in **server-only mode** (no Electron full-screen window). They source `.env` (git-ignored) for secrets, copy the canonical `config/config.js` into the vendored `MagicMirror/` install, sync custom modules from `modules/` into `MagicMirror/modules/`, activate the pinned Node version via nvm, and serve at `http://localhost:8080`.
 
 - `npm start` (prod) requires `.env` and `ICS_URL`; it fails loudly if they are missing.
 - `npm run dev` tolerates a missing `.env`/`ICS_URL`; the calendar module is omitted (see `config/config.js`), so the rest of the dashboard still runs for local development.
+- The commute module is included only when `GOOGLE_MAPS_API_KEY` is set (either mode); otherwise it is omitted. When the key is set but the addresses in `config/config.js` are still placeholders, the commute shows an "unavailable" state rather than breaking the dashboard.
 
 To start MagicMirror directly (e.g. after editing `config/config.js` manually):
 

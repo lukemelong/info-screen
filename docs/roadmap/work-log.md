@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 1 — Baseline Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `1.4` — Traffic/commute
+**Current work item:** `1.5` — Initial dashboard layout
 
 **Current status:** TODO
 
-**Next recommended work:** Identify a useful commute representation, select a suitable provider only when needed, and show a simple at-a-glance route/time result with graceful failure handling.
+**Next recommended work:** Arrange the baseline modules (clock, weather, calendar, commute, newsfeed, compliments) into a coherent screen using the information-hierarchy regions; primary information must remain readable from normal kitchen viewing distance.
 
 ## Completed
 
@@ -39,6 +39,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `1.1` — Clock and date (completed 2026-08-15).
 - [DONE] `1.2` — Weather (completed 2026-08-16).
 - [DONE] `1.3` — Shared calendar (completed 2026-08-16).
+- [DONE] `1.4` — Initial traffic/commute (completed 2026-08-17).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -310,6 +311,50 @@ Prior phases edited `MagicMirror/config/config.js` directly — inside the git-i
 - With `ICS_URL`: calendar module present with real Google URL; socket.io test returns 43 events ✓
 - `npm run check` → toolchain OK; `bash -n scripts/start-mirror.sh` → no syntax errors ✓
 
+## Traffic/commute — 1.4 record (2026-08-17)
+
+### Provider and route decisions (user-confirmed)
+
+- **Provider: Google Maps Distance Matrix** — best live-traffic ETA; recurring free monthly credit is far larger than a two-commute household will use. The user opted in with the explicit requirement that fail-safes be built in for the credit/quota limit case.
+- **Direction:** one-way, flips by time of day — home → work before the flip time, work → home at/after it. Flip time is per-commute config.
+- **Two commutes:** two household members, each with a separate work address/route and independent `avoidHighways` preference.
+- **Display:** simple at-a-glance ETA line per person (`Name · 22 min to Work`), no map/route detail — matches the Tier-2, glance-first UX direction.
+
+### Implementation: first custom module
+
+- Chose a **custom module** (`modules/MMM-Commute/`) rather than a third-party Google-traffic module: the available third-party options place the API key in the browser, which violates ADR-006 (server-side secrets).
+- Files: `MMM-Commute.js` (client render), `node_helper.js` (server-side fetch), `MMM-Commute.css`, `README.md`.
+- The API key is read **server-side only** via `process.env.GOOGLE_MAPS_API_KEY` in `node_helper.js`; it is never present in the client config.
+- The module is included in `config/config.js` only when `GOOGLE_MAPS_API_KEY` is set (mirrors the calendar's `ICS_URL` conditional), so a missing key omits the module instead of rendering a stuck/error state.
+
+### Config decisions
+
+- `config/config.js` gains a clearly-commented commute block (the current "settings area"): `timezone`, `homeAddress`, `updateInterval` (10 min), and a `commutes[]` array of `{ name, workAddress, flipTime, avoidHighways }` with optional `destinationLabel`/`homeLabel`.
+- Addresses are still **placeholders** (`""`) in the committed config; the user fills them in (see "Handoff notes"). They are configuration, not API secrets, so they live in `config/config.js`.
+- `.env.example` documents `GOOGLE_MAPS_API_KEY`. `scripts/start-mirror.sh` now also syncs `modules/` → `MagicMirror/modules/`.
+- Refresh cadence 10 min → ~2 Distance Matrix elements per refresh, well within the free credit (documented cost math in `modules/MMM-Commute/README.md`).
+
+### Graceful-failure / fail-safe behavior
+
+- Invalid key, provider outage, `OVER_QUERY_LIMIT`/`OVER_DAILY_LIMIT` (credit), and per-route `ZERO_RESULTS`/`NOT_FOUND` all degrade to a dimmed `Name · unavailable` line — the dashboard itself is never affected.
+- The last good result is cached and re-sent on client reconnect; temporary failures do not blank the screen.
+- Provider-level statuses are logged with `Log.warn` (not `Log.error`) so a quota hit is diagnosable from server logs without looking like a crash.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 + npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓; `node --check` on `node_helper.js`, `MMM-Commute.js`, and `config/config.js` ✓
+- `npm run config:check` both **without** the key (module omitted) and **with** a dummy key (module present) ✓
+- Unit test of `fetchCommute` (12 assertions, mocked `fetch` + MM globals): success parsing, `duration_in_traffic` → `duration` fallback, direction flip (`23:59` → "Work", `00:00` → "Home"), quota error, route error, and thrown network error — all passed ✓
+- Full server + socket.io client test (`/MMM-Commute` namespace) with a dummy key: module helper loaded, `INIT_COMMUTE` → real Google call returned `REQUEST_DENIED` (confirming well-formed request), degraded to error items; direction flip confirmed end-to-end for both flip times; server stayed up with HTTP 200 throughout ✓
+- Stopped the test server; port 8080 left free for clean handoff ✓
+
+### Notes / deferred
+
+- **Settings UI (web-based) deferred.** The user asked about a settings area for this module (and, later, general settings such as display names). For 1.4 the settings live in `config/config.js`. A web-based settings surface (forms, persistence, auth) is a larger, cross-cutting feature and is logged as future work (see roadmap "Later candidates") rather than built now — it would require persistence/authentication decisions that are out of scope for 1.4.
+- Formal lint/test tooling remains deferred to Phase 2 (noted in `docs/operations/development-workflow.md`).
+- Real end-to-end "current commute time" validation still requires the user's real `GOOGLE_MAPS_API_KEY` plus real addresses (see handoff notes).
+
 ## Pending decisions
 
 These are intentionally left open until implementation or provider research requires them:
@@ -319,7 +364,7 @@ These are intentionally left open until implementation or provider research requ
 - Exact Raspberry Pi OS/browser configuration (deferred).
 - Physical display/touchscreen hardware.
 - Flight data provider.
-- Traffic provider.
+- **Settings/config UI:** whether/when to build a web-based settings surface for module options (home/work addresses, route preferences) and household options (display names). Deferred; settings currently live in `config/config.js`.
 - Whether/when to introduce Docker.
 - Whether/when a database is justified.
 - Whether/when a separate home-information service is justified.
@@ -328,14 +373,22 @@ These are intentionally left open until implementation or provider research requ
 
 ### For the next agent session
 
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.4`.
-2. The current work item is **1.4 — Traffic/commute**, status TODO.
-3. Development happens on the macOS workstation. MagicMirror 2.37.0 is installed in `MagicMirror/` (git-ignored). **Start flow:** `npm start` from the repo root (sources `.env`, copies `config/config.js` → `MagicMirror/config/config.js`, activates nvm, starts MM). See `docs/operations/development-workflow.md`.
-4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up (see "Deferred infrastructure work" above).
-5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check` to verify.
-6. **Config is version-controlled at `config/config.js`** (repo root). Secrets go in `.env` (git-ignored, see `.env.example` for required variables). Existing config: clock (timezone America/Toronto), weather (Ottawa, openmeteo), calendar (Google ICS via `${ICS_URL}`, 10 entries).
-7. **1.4 requires a traffic/commute provider decision.** Stop and ask the user before selecting a paid or rate-limited provider; keep credentials server-side (in `.env`).
-8. Use `execution-roadmap.md` numbering.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `1.5`.
+2. The current work item is **1.5 — Initial dashboard layout**, status TODO.
+3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script now also **syncs custom modules** from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
+4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
+5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`.
+6. **Current module positions:**
+   - `top_left`: clock (24h, America/Toronto), calendar (conditional on ICS_URL, max 10 entries)
+   - `top_right`: weather current, weather forecast (Ottawa, openmeteo)
+   - `top_bar`: updatenotification
+   - `lower_third`: compliments
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY), newsfeed
+   - `fullscreen_above` / `fullscreen_below`: unused
+7. **Address placeholders** in `config/config.js` (home/work addresses, second commute name) are `""`. The user fills them in when they get their `GOOGLE_MAPS_API_KEY`. See `modules/MMM-Commute/README.md` for Google Cloud key setup coaching.
+8. **1.5 is about arrangement, not new features.** The layout should establish regions informed by `docs/ux/information-hierarchy.md`: Tier 1 (time, weather) prominent; Tier 2 (calendar, commute) normally visible; keep density appropriate for a wall-mounted display. Do not add speculative features or new modules.
+9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the conceptual layout.
+10. Use `execution-roadmap.md` numbering.
 
 ### When completing work
 

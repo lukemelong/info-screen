@@ -756,6 +756,7 @@ These ideas are intentionally outside the committed execution order until househ
 
 - additional display clients;
 - browser/mobile client;
+- web-based settings/config UI (module options such as commute addresses/route preferences, plus household settings such as display names) — raised during 1.4; deferred until a concrete need justifies the persistence/authentication surface;
 - household tasks;
 - groceries;
 - Plex/media;
