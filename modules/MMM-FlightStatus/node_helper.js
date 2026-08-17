@@ -5,18 +5,20 @@
  *   - 2.2: skeleton only — no provider calls. The helper served deterministic
  *     MOCK data (mock-data.js) so the module could be reviewed without any
  *     account or API key.
- *   - 2.3 (this session): the FlightAware AeroAPI provider integration. The
- *     key is read from the server environment only (process.env.AEROAPI_KEY,
- *     per ADR-006/ADR-010), never sent to the browser. Configured flights are
+ *   - 2.3: the FlightAware AeroAPI provider integration. The key is read from
+ *     the server environment only (process.env.AEROAPI_KEY, per
+ *     ADR-006/ADR-010), never sent to the browser. Configured flights are
  *     queried once per INIT_FLIGHT_STATUS (no timers — polling is roadmap
  *     2.7), mapped onto the stable internal shape, and sent as FLIGHT_DATA.
  *     Failures are observable (FLIGHT_ERROR) and non-fatal; the last good
  *     payload is kept for a reconnecting client.
- *   - 2.4: full normalization of provider responses onto the stable internal
- *     shape defined in mock-data.js (statuses: scheduled / boarding /
- *     departed / enroute / delayed / landed / cancelled / unknown). This
- *     session does the minimal mechanical mapping; unmapped statuses
- *     currently degrade to `unknown`.
+ *   - 2.4 (this session): full normalization. Every AeroAPI status is
+ *     translated onto the internal statuses (scheduled / boarding / departed
+ *     / enroute / delayed / landed / cancelled / unknown), airline display
+ *     names are added (operator_iata -> name), and delayMinutes prefers the
+ *     provider's departure_delay over the estimated - scheduled difference.
+ *     The most relevant occurrence of a flight number is chosen from the
+ *     provider's record set (see pickMostRelevant).
  *   - 2.7: refresh interval, stale-data handling, and rate-limit behavior
  *     land here. This helper intentionally has no polling/timers.
  */
@@ -26,13 +28,99 @@ const Log = require("logger");
 const { buildMockFlights } = require("./mock-data");
 
 // AeroAPI endpoints (verified 2026-08-17 against live responses and the
-// current upstream docs): `GET /flights/{ident}` returns up to 15 records
-// (one result set, $0.005) ordered by scheduled_out descending, so the first
-// record is the next/current occurrence of the flight number.
+// current upstream OpenAPI spec): `GET /flights/{ident}` returns up to 15
+// records (one result set, $0.005) ordered by scheduled_out descending.
 const AEROAPI_BASE_URL = "https://aeroapi.flightaware.com/aeroapi";
 // Timeout for a single provider request. A stalled fetch must never leave the
 // module in a permanent loading state (failure is observable and non-fatal).
 const AEROAPI_TIMEOUT_MS = 20 * 1000;
+
+// The provider's `status` field is a free-form human-readable string (the
+// upstream OpenAPI spec declares no enum), so normalization matches on
+// verified text patterns rather than an exact-value table. Statuses verified
+// against live responses 2026-08-17: Scheduled, Scheduled / Delayed, Delayed,
+// Cancelled, Taxiing / Left Gate, En Route, En Route / On Time, En Route /
+// Delayed, Landed / Taxiing, Arrived, Arrived / Delayed, Arrived / Gate
+// Arrival. Boarding and Diverted are handled defensively by pattern (they did
+// not appear in any live probe) and degrade safely if the text is new.
+//
+// IATA operator code -> display name. Small curated household set (no new
+// dependency); unknown codes fall back to the code itself so the shape is
+// always populated.
+const AIRLINE_NAMES = {
+	// Canada
+	AC: "Air Canada",
+	QK: "Air Canada Express",
+	WS: "WestJet",
+	PD: "Porter Airlines",
+	F8: "Flair Airlines",
+	TS: "Air Transat",
+	WG: "Sunwing",
+	RV: "Air Canada Rouge",
+	// United States
+	AA: "American Airlines",
+	DL: "Delta Air Lines",
+	UA: "United Airlines",
+	AS: "Alaska Airlines",
+	B6: "JetBlue",
+	NK: "Spirit Airlines",
+	F9: "Frontier Airlines",
+	WN: "Southwest Airlines",
+	// US regionals (observed on live AeroAPI departures)
+	"9E": "Endeavor Air",
+	MQ: "Envoy Air",
+	OH: "PSA Airlines",
+	YX: "Republic Airways",
+	OO: "SkyWest Airlines",
+	QX: "Horizon Air",
+	// Europe
+	LH: "Lufthansa",
+	BA: "British Airways",
+	AF: "Air France",
+	KL: "KLM",
+	LX: "Swiss",
+	IB: "Iberia",
+	AZ: "ITA Airways",
+	TP: "TAP Air Portugal",
+	AY: "Finnair",
+	OS: "Austrian Airlines",
+	SN: "Brussels Airlines",
+	SK: "SAS",
+	LO: "LOT Polish Airlines",
+	TK: "Turkish Airlines",
+	FR: "Ryanair",
+	U2: "easyJet",
+	VY: "Vueling",
+	DY: "Norwegian",
+	FI: "Icelandair",
+	EI: "Aer Lingus",
+	// Middle East / Asia / Oceania / Africa / Latin America
+	EK: "Emirates",
+	EY: "Etihad Airways",
+	QR: "Qatar Airways",
+	SQ: "Singapore Airlines",
+	CX: "Cathay Pacific",
+	JL: "Japan Airlines",
+	NH: "All Nippon Airways",
+	KE: "Korean Air",
+	OZ: "Asiana Airlines",
+	MU: "China Eastern",
+	CZ: "China Southern",
+	CA: "Air China",
+	HU: "Hainan Airlines",
+	TG: "Thai Airways",
+	GA: "Garuda Indonesia",
+	QF: "Qantas",
+	NZ: "Air New Zealand",
+	VA: "Virgin Australia",
+	SA: "South African Airways",
+	ET: "Ethiopian Airlines",
+	AM: "Aeroméxico",
+	AV: "Avianca",
+	CM: "Copa Airlines",
+	LA: "LATAM Airlines",
+	AR: "Aerolíneas Argentinas"
+};
 
 module.exports = NodeHelper.create({
 	// Configuration sent from the client on INIT_FLIGHT_STATUS (no secrets in it).
@@ -73,11 +161,11 @@ module.exports = NodeHelper.create({
 	 *    explicitly disabled or no AeroAPI key exists. Mock-by-default
 	 *    guarantees the module is reviewable without an account and that no
 	 *    unexpected (paid) AeroAPI usage can occur.
-	 *  - Provider path (2.3): `mock === false` AND an AeroAPI key exists.
-	 *    Queries the configured flights server-side, maps the responses onto
-	 *    the stable internal shape (minimal mechanical mapping; full
-	 *    normalization is 2.4), and sends FLIGHT_DATA. Any fetch-level
-	 *    failure sends FLIGHT_ERROR instead and keeps the last good payload.
+	 *  - Provider path (2.3+): `mock === false` AND an AeroAPI key exists.
+	 *    Queries the configured flights server-side, normalizes the responses
+	 *    onto the stable internal shape (2.4), and sends FLIGHT_DATA. Any
+	 *    fetch-level failure sends FLIGHT_ERROR instead and keeps the last
+	 *    good payload.
 	 */
 	async serveFlights () {
 		const providerMode = this.config?.mock === false && !!process.env.AEROAPI_KEY;
@@ -126,6 +214,9 @@ module.exports = NodeHelper.create({
 	async fetchProviderFlights () {
 		const apiKey = process.env.AEROAPI_KEY;
 		const configured = this.config?.flights || [];
+		// One consistent "now" for every ident so all relevance picks in a
+		// payload agree with each other.
+		const now = new Date();
 		const flights = [];
 		for (const tracked of configured) {
 			const ident = tracked?.id;
@@ -134,7 +225,7 @@ module.exports = NodeHelper.create({
 				flights.push(this.degradedFlight(tracked));
 				continue;
 			}
-			const record = await this.fetchAeroApiFlight(ident, apiKey);
+			const record = await this.fetchAeroApiFlight(ident, apiKey, now);
 			if (record) {
 				flights.push(this.mapAeroApiFlight(record));
 			} else {
@@ -146,12 +237,12 @@ module.exports = NodeHelper.create({
 	},
 
 	/**
-	 * Fetch the next/current occurrence of a flight number from AeroAPI.
+	 * Fetch the most relevant occurrence of a flight number from AeroAPI.
 	 * Throws on HTTP/network errors (invalid key, rate limit, provider
-	 * outage, timeout). Returns the first record or null when the provider
-	 * has no data for the ident (HTTP 200 with an empty `flights` array).
+	 * outage, timeout). Returns a record or null when the provider has no
+	 * data for the ident (HTTP 200 with an empty `flights` array).
 	 */
-	async fetchAeroApiFlight (ident, apiKey) {
+	async fetchAeroApiFlight (ident, apiKey, now) {
 		const url = `${AEROAPI_BASE_URL}/flights/${encodeURIComponent(ident)}`;
 		const response = await fetch(url, {
 			headers: { "x-apikey": apiKey },
@@ -161,36 +252,102 @@ module.exports = NodeHelper.create({
 			throw new Error(`AeroAPI HTTP ${response.status}${this.describeHttpError(response.status)}`);
 		}
 		const data = await response.json();
-		// flights[] is sorted by scheduled_out descending; [0] is the
-		// next/current occurrence (verified against live data, 2026-08-17).
-		return Array.isArray(data.flights) && data.flights.length > 0 ? data.flights[0] : null;
+		if (!Array.isArray(data.flights) || data.flights.length === 0) return null;
+		return this.pickMostRelevant(data.flights, now);
 	},
 
 	/**
-	 * Minimal mechanical mapping of an AeroAPI /flights/{ident} record onto
-	 * the stable internal flight shape (the 2.4 normalization contract).
-	 * Full normalization — status translation for boarding/enroute/delayed/
-	 * landed/departed, airline display names, delay reasoning — is roadmap
-	 * 2.4; this session maps what maps mechanically and degrades the rest.
+	 * Choose the "most relevant" occurrence of a flight number from the
+	 * provider's record set (sorted by scheduled_out descending, up to 15
+	 * records = one result set).
+	 *
+	 * The 2.3 rule (`flights[0]`) was the *furthest future* record, which is
+	 * wrong for active flights: for the daily AC509, flights[0] was the
+	 * occurrence two days out while today's flight was taxiing (verified live
+	 * 2026-08-17). Relevance is decided in priority order:
+	 *
+	 *   1. In the air / taxiing now (actual_out set, actual_in not set) —
+	 *      the most recently departed such record.
+	 *   2. Disrupted-but-uncompleted (status other than scheduled/unknown and
+	 *      no arrival yet) — e.g. a flight still at the gate, delayed, or
+	 *      boarding. Most recent scheduled_out wins.
+	 *   3. Next upcoming occurrence — the earliest scheduled_out within the
+	 *      last 30 minutes or in the future (a just-departed flight's
+	 *      scheduled_out may have just passed).
+	 *   4. Most recently completed occurrence (largest scheduled_out).
+	 *
+	 * Records without a parseable scheduled_out are ignored unless no record
+	 * has one, in which case flights[0] is returned (data too sparse to
+	 * reason about).
+	 */
+	pickMostRelevant (records, now) {
+		const parse = (value) => {
+			if (!value) return null;
+			const time = Date.parse(value);
+			return Number.isFinite(time) ? time : null;
+		};
+		const withTimes = records
+			.map((record) => ({ record, time: parse(record.scheduled_out) }))
+			.filter((entry) => entry.time !== null);
+		if (withTimes.length === 0) return records[0] || null;
+
+		const nowMs = now.getTime();
+		const statusOf = (record) => this.normalizeStatus(record);
+
+		// 1. In the air / taxiing now.
+		const active = withTimes.filter((entry) => entry.record.actual_out && !entry.record.actual_in);
+		if (active.length > 0) {
+			active.sort((a, b) => Date.parse(b.record.actual_out) - Date.parse(a.record.actual_out));
+			return active[0].record;
+		}
+
+		// 2. Disrupted but uncompleted (boarding / delayed at the gate /
+		//    cancelled with no arrival). "Unknown" records (e.g. diverted)
+		//    are not treated as disrupted — they degrade to the generic path.
+		const disrupted = withTimes.filter((entry) => {
+			const status = statusOf(entry.record);
+			return status !== "scheduled" && status !== "unknown" && !entry.record.actual_in;
+		});
+		if (disrupted.length > 0) {
+			disrupted.sort((a, b) => b.time - a.time);
+			return disrupted[0].record;
+		}
+
+		// 3. Next upcoming (or just-departed).
+		const soon = withTimes.filter((entry) => entry.time >= nowMs - 30 * 60 * 1000);
+		if (soon.length > 0) {
+			soon.sort((a, b) => a.time - b.time);
+			return soon[0].record;
+		}
+
+		// 4. Most recently completed.
+		withTimes.sort((a, b) => b.time - a.time);
+		return withTimes[0].record;
+	},
+
+	/**
+	 * Map an AeroAPI /flights/{ident} record onto the stable internal flight
+	 * shape (the normalization contract in mock-data.js). Normalization
+	 * (roadmap 2.4) covers status translation, airline display names, and
+	 * delay reasoning; everything else maps mechanically.
 	 */
 	mapAeroApiFlight (record) {
 		return {
 			id: record.fa_flight_id || null,
-			airline: record.operator_iata || record.operator || null,
+			airline: this.airlineName(record),
 			flightNumber: record.ident_iata || record.ident || null,
 			origin: record.origin?.code_iata || null,
 			originName: record.origin?.name || null,
 			destination: record.destination?.code_iata || null,
 			destinationName: record.destination?.name || null,
-			status: this.mapStatus(record),
+			status: this.normalizeStatus(record),
 			scheduledDeparture: record.scheduled_out || null,
 			scheduledArrival: record.scheduled_in || null,
 			estimatedDeparture: record.estimated_out || null,
 			estimatedArrival: record.estimated_in || null,
 			actualDeparture: record.actual_out || null,
 			actualArrival: record.actual_in || null,
-			// AeroAPI delays are in seconds; the internal shape is minutes.
-			delayMinutes: this.secondsToMinutes(record.departure_delay),
+			delayMinutes: this.delayMinutes(record),
 			gate: record.gate_origin || null,
 			terminal: record.terminal_origin || null,
 			// Live position is a separate endpoint (roadmap 5.5 seam).
@@ -199,15 +356,80 @@ module.exports = NodeHelper.create({
 	},
 
 	/**
-	 * Minimal status translation (2.3): the authoritative `cancelled` flag and
-	 * the unambiguous `Scheduled` text map directly; every other provider
-	 * status (boarding / enroute / departed / delayed / landed / diverted…)
-	 * currently degrades to `unknown` until 2.4's full normalization.
+	 * Full status normalization (2.4): translate every AeroAPI status onto
+	 * the internal statuses from mock-data.js (scheduled / boarding /
+	 * departed / enroute / delayed / landed / cancelled / unknown).
+	 *
+	 * The provider's `status` text is the primary signal; the `cancelled` /
+	 * `diverted` booleans are corroborating flags. Per the upstream OpenAPI
+	 * spec, `cancelled` actually means "no longer being tracked by
+	 * FlightAware" (cancellation by the airline, but not always), so the
+	 * text "Cancelled" is authoritative and the bare flag is only trusted
+	 * when no status text exists. `diverted` has no internal status — it
+	 * degrades to `unknown` per the roadmap ("unmapped provider states
+	 * degrade safely").
+	 *
+	 * Delayed variants keep the *progress* state (boarding / departed /
+	 * enroute / landed) because the client's delayed presentation
+	 * ("Delayed X min · New departure …") is pre-departure-oriented; the
+	 * delay magnitude is carried in `delayMinutes`. "Scheduled / Delayed"
+	 * and standalone "Delayed" map to the internal `delayed` status
+	 * ("materially disrupted" per the Phase 2 feature doc).
 	 */
-	mapStatus (record) {
-		if (record.cancelled) return "cancelled";
-		if (record.status === "Scheduled") return "scheduled";
+	normalizeStatus (record) {
+		const text = (record.status || "").toLowerCase();
+
+		if (/cancel/.test(text)) return "cancelled";
+		if (/divert/.test(text) || record.diverted === true) return "unknown";
+		// Bare `cancelled` flag with no status text: treat as cancelled
+		// (2.3-compatible fallback for the "no longer tracked" case).
+		if (record.cancelled === true && !text) return "cancelled";
+
+		if (/boarding/.test(text)) return "boarding";
+		if (/taxiing \/ left gate/.test(text)) return "departed";
+		if (/departed/.test(text)) return "departed";
+		if (/en route/.test(text)) return "enroute";
+		if (/arrived/.test(text)) return "landed";
+		if (/landed/.test(text)) return "landed";
+		if (/delayed/.test(text)) return "delayed";
+		if (/scheduled/.test(text)) return "scheduled";
+
 		return "unknown";
+	},
+
+	/**
+	 * Display name for the operating airline (2.4). Prefers the IATA code
+	 * (operator_iata) against the curated AIRLINE_NAMES map; unknown codes
+	 * and missing codes fall back to the code itself, then the ICAO code.
+	 */
+	airlineName (record) {
+		const iata = record.operator_iata;
+		if (iata) return AIRLINE_NAMES[iata] || iata;
+		return record.operator || null;
+	},
+
+	/**
+	 * Delay in minutes for a flight (2.4 rule, documented):
+	 *
+	 *  - Prefer the provider's `departure_delay` (seconds; negative = early,
+	 *    per the upstream OpenAPI spec) — it is the most consistently
+	 *    populated signal and is based on actual-or-estimated gate departure
+	 *    (runway time if gate time is unavailable).
+	 *  - Fall back to the estimated − scheduled departure difference when
+	 *    `departure_delay` is absent (the two agree in every observed live
+	 *    record).
+	 *  - Returns null when neither signal exists.
+	 */
+	delayMinutes (record) {
+		if (typeof record.departure_delay === "number" && Number.isFinite(record.departure_delay)) {
+			return this.secondsToMinutes(record.departure_delay);
+		}
+		const estimated = record.estimated_out ? Date.parse(record.estimated_out) : null;
+		const scheduled = record.scheduled_out ? Date.parse(record.scheduled_out) : null;
+		if (Number.isFinite(estimated) && Number.isFinite(scheduled)) {
+			return Math.round((estimated - scheduled) / 60000);
+		}
+		return null;
 	},
 
 	/**

@@ -14,11 +14,11 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.4` — `Normalize flight state`
+**Current work item:** `2.5` — `Basic flight display`
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.4: replace the minimal mechanical mapping in `modules/MMM-FlightStatus/node_helper.js` (`mapStatus`) with full normalization — translate every AeroAPI status (Boarding, Departed, EnRoute, Landed, Arrived / …, Delayed…) onto the internal statuses (scheduled/boarding/departed/enroute/delayed/landed/cancelled/unknown), add airline display names, and refine delay reasoning. The 2.3 record below documents the verified provider response shape and the decisions 2.4 must build on.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.5: display at minimum airline, flight number, origin, destination, scheduled time, and current state for each tracked flight, at-a-glance readable, with missing fields never breaking layout. The 2.4 record below documents the fully normalized internal shape the client can now rely on (display names, per-status lines, delayMinutes).
 
 ## Completed
 
@@ -45,6 +45,7 @@ This file is the persistent handoff/status record for agents.
 - [DONE] `2.1` — Flight provider research and selection (completed 2026-08-17; decision: FlightAware AeroAPI, Personal tier — see ADR-010).
 - [DONE] `2.2` — `MMM-FlightStatus` module skeleton (completed 2026-08-17; mock-data path + node-helper seams — see the 2.2 record below).
 - [DONE] `2.3` — Flight provider integration (completed 2026-08-17; AeroAPI lookup server-side, FLIGHT_DATA/FLIGHT_ERROR, minimal mechanical mapping — see the 2.3 record below).
+- [DONE] `2.4` — Normalize flight state (completed 2026-08-17; full status normalization, airline names, delay rule, most-relevant-occurrence pick — see the 2.4 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -730,23 +731,156 @@ as the 2.2 record describes).
 - **Visual rendering NOT agent-verified** — human review only at
   `http://localhost:8080` (AGENTS.md principle 12).
 
-### Notes for 2.4
+## Flight state normalization — 2.4 record (2026-08-17)
 
-- Verify the full status-text enumeration against live flights in each state
-  (boarding/enroute/departed/landed/delayed/diverted) and map them onto the
-  internal statuses; decide how `Arrived / Gate Arrival` vs
-  `Arrived / Delayed` map to `landed` (delay flags may need to stay
-  visible).
-- Decide the "most relevant occurrence" rule (next scheduled vs nearest to
-  now) — provider mode currently takes `flights[0]`.
-- Airline display names; whether `delayMinutes` should prefer
-  `departure_delay` vs estimated−scheduled difference when both exist.
+### Outcome
+
+`modules/MMM-FlightStatus/node_helper.js` now performs **full normalization**
+(roadmap 2.4). Every AeroAPI status maps deterministically onto the internal
+statuses (scheduled / boarding / departed / enroute / delayed / landed /
+cancelled / unknown), the `airline` field is a display name, and the delay
+rule is settled. The most relevant occurrence of a flight number is chosen
+from the provider's record set instead of blindly taking `flights[0]`.
+Client (`MMM-FlightStatus.js`) and config are **unchanged** — the client
+already consumed the normalized shape; presentation is roadmap 2.5/2.6.
+
+### Verified status enumeration (live AeroAPI probes, 2026-08-17)
+
+`status` is a **free-form string** (the upstream OpenAPI spec at
+`static.flightaware.com/rsrc/aeroapi/aeroapi-openapi.yml` declares no enum —
+retrieved from the docs portal's own bundle). Live probes
+(`/airports/{code}/flights` + `/flights/{ident}`) observed:
+
+- `Scheduled`, `Scheduled / Delayed`, `Delayed`, `Cancelled`
+- `Taxiing / Left Gate` (the "left the gate" departed state)
+- `En Route`, `En Route / On Time`, `En Route / Delayed`
+- `Landed / Taxiing`, `Arrived`, `Arrived / Delayed`, `Arrived / Gate Arrival`
+
+`Boarding` and `Diverted` did **not** appear in any probe (no flight was in
+boarding during the probe windows); they are handled by tolerant pattern
+matching and verified in unit tests, not live. Any unrecognized text degrades
+to `unknown`.
+
+Delay semantics confirmed from the OpenAPI spec: `departure_delay` /
+`arrival_delay` are **seconds** ("A negative value indicates the flight is
+early"), based on actual-or-estimated gate time (runway time if gate time is
+unavailable). In every observed record, `departure_delay` equals the
+`estimated_out − scheduled_out` difference. The `cancelled` boolean is
+documented as "no longer being tracked by FlightAware … not always" a
+cancellation — the status *text* is the reliable cancellation signal.
+
+### Status mapping (normalizeStatus)
+
+Text-first cascade; `cancelled`/`diverted` booleans corroborate:
+
+| Provider status | Internal | Notes |
+|---|---|---|
+| `Scheduled` | `scheduled` | |
+| `Scheduled / Delayed`, `Delayed` | `delayed` | "materially disrupted" (feature doc) |
+| `Boarding`, `Boarding / Delayed` | `boarding` | pattern-matched; not observed live |
+| `Departed`, `Departed / Delayed` | `departed` | pattern-matched; not observed live |
+| `Taxiing / Left Gate` | `departed` | |
+| `En Route`, `En Route / On Time`, `En Route / Delayed` | `enroute` | delay magnitude in `delayMinutes` |
+| `Landed / Taxiing`, `Arrived`, `Arrived / Delayed`, `Arrived / Gate Arrival` | `landed` | delay magnitude in `delayMinutes` |
+| `Cancelled` text, or bare `cancelled` flag with no text | `cancelled` | flag alone is ambiguous (spec); text is authoritative |
+| `Diverted` (text or flag), `Position Only`, unknown text | `unknown` | no internal diverted status; degrades safely |
+
+Delayed variants keep their **progress** state (boarding / departed /
+enroute / landed) because the client's delayed presentation ("Delayed X min ·
+New departure …") is pre-departure-oriented; the delay survives in
+`delayMinutes`. `Scheduled / Delayed` and standalone `Delayed` map to the
+internal `delayed` status.
+
+### Decisions
+
+- **Most relevant occurrence — changed from `flights[0]`.** Live data proved
+  the 2.3 rule wrong for active flights: AC509's `flights[0]` was the
+  occurrence **two days out** while today's flight was taxiing at index 2
+  (sorted `scheduled_out` descending). New rule (`pickMostRelevant`, priority
+  order): (1) in the air / taxiing now (actual_out set, actual_in null) —
+  most recently departed; (2) disrupted-but-uncompleted (status other than
+  scheduled/unknown, no arrival) — e.g. delayed at the gate, boarding,
+  cancelled-today; (3) next upcoming — earliest `scheduled_out` within the
+  last 30 min or future (catches a just-departed flight); (4) most recently
+  completed. Records without a parseable `scheduled_out` are ignored unless
+  none exist (fall back to `flights[0]`). Verified live: AC123 now maps to
+  **today's** 2026-08-17 22:30Z flight (gate D22) instead of 2026-08-19.
+- **`delayMinutes` rule:** prefer `departure_delay` (seconds → minutes,
+  rounded; negative = early, kept signed); fall back to
+  `estimated_out − scheduled_out` when absent; `null` when neither exists.
+  The two signals agree in every observed live record.
+- **`cancelled` flag nuance:** the spec says the flag means "no longer being
+  tracked" (not always an airline cancellation), so a status text showing a
+  real state (e.g. `En Route`) wins over a bare flag; the bare flag with no
+  text still maps to `cancelled` (2.3-compatible). `diverted` flag is
+  treated as authoritative → `unknown` (no internal diverted status).
+- **Airline display names:** `AIRLINE_NAMES` map (~65 IATA codes, curated
+  household-relevant set: Canadian + US majors/regionals + European + Gulf +
+  Asian + Oceania carriers; no new dependency). Unknown/missing IATA falls
+  back to the code, then the ICAO code. `airline` is now the display name;
+  the client doesn't render it yet (that is 2.5).
+- **Unchanged:** batch-level fetch failure → `FLIGHT_ERROR` + last-good kept;
+  HTTP 200 with empty `flights[]` → per-ident degraded `unknown`; mock branch
+  untouched; the 20 s timeout and `fetching` guard unchanged. One shared
+  `now` is captured per payload so all relevance picks agree.
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓
+- `bash -n scripts/start-mirror.sh` ✓
+- `node --check` on `node_helper.js`, `mock-data.js`, `MMM-FlightStatus.js`,
+  `config/config.js` ✓
+- Ad-hoc unit tests (mocked fetch + mocked MM globals, `/tmp/test-2.4.js`,
+  **50 assertions**): one test per internal status (incl. `Boarding / Delayed`
+  → boarding, `Arrived / Delayed` → landed, `En Route / Delayed` → enroute,
+  `Taxiing / Left Gate` → departed, diverted → unknown, cancelled-flag
+  nuances); delay rule (1680 s → 28 min, negative → early, estimated−scheduled
+  fallback 65 min, null cases); airline mapping (AC → Air Canada, unknown code
+  → code, ICAO fallback); end-to-end mapped shape; `pickMostRelevant` (AC509
+  live case, delayed-at-gate-today, morning/evening upcoming, all-completed,
+  sparse, empty); provider flow (2 idents, empty `flights[]` degrade,
+  lastData retention); 401 → FLIGHT_ERROR + lastData kept; network failure →
+  FLIGHT_ERROR (no throw escapes); mock branch untouched (8 flights);
+  reconnect re-sends lastData; fetching guard (no double fetch) ✓
+- `npm run config:check` (MagicMirror, synced config) in **dev** (module
+  absent), **mock** (`FLIGHT_STATUS_MOCK=1`), and **provider**
+  (`AEROAPI_KEY=dummy`) ✓
+- Full server run, real key (Phase A): HTTP 200 ✓; socket.io round-trip
+  (`/MMM-FlightStatus`, `INIT_FLIGHT_STATUS` → `FLIGHT_DATA`, source
+  `aeroapi`): **AC123 → today's 2026-08-17 22:30Z scheduled flight, airline
+  "Air Canada", gate D22, delay 0** (relevance fix demonstrated end-to-end on
+  the dashboard) and **WS654 → unknown** (per-ident degrade unchanged) ✓; no
+  server-log errors (only the expected WS654 warn) ✓
+- Standalone live round-trip through the real helper (mocked MM globals only):
+  **AC509 → `departed`** (currently taxiing/en route — a non-scheduled state
+  mapped live), airline "Air Canada", actual departure 17:51Z, delay −4 min
+  (early) ✓; AC123 → today's scheduled flight ✓
+- Full server run, bad key (Phase B, `AEROAPI_KEY=dummy` via direct
+  `node ./serveronly` — note: `scripts/start-mirror.sh` re-sources `.env`, so
+  a CLI override must bypass it): HTTP 200 (dashboard alive) ✓; round-trip →
+  `FLIGHT_ERROR` "AeroAPI HTTP 401 — invalid or unauthorized API key" ✓
+- Server stopped after validation; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only at
+  `http://localhost:8080` (AGENTS.md principle 12).
+
+### Notes for 2.5
+
+- The client already renders a per-status line for every internal status
+  (from 2.2) but does **not** show the airline display name yet, and the
+  presentation is deliberately conservative (skeleton-level). 2.5 is the
+  at-a-glance display work: airline, flight number, origin, destination,
+  scheduled time, current state — with missing fields never breaking layout
+  (the QF9 `unknown` shape proves the pattern).
+- The `position` seam (live map, 5.5), `estimatedDeparture` ("New departure"
+  line), and `delayMinutes` (negative = early) are all present in the shape
+  for 2.5/2.6/2.8 to consume.
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.4`.
-2. The current work item is **2.4 — `Normalize flight state`**, status TODO. 2.1–2.3 are DONE — see the 2.2 (skeleton/mock contract) and 2.3 (provider integration + verified AeroAPI response shape) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.4 replaces the minimal `mapStatus` mechanical mapping with full normalization (statuses, airline names, delay reasoning). Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.5`.
+2. The current work item is **2.5 — `Basic flight display`**, status TODO. 2.1–2.4 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), and 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.5 is the at-a-glance display work (airline, flight number, origin, destination, scheduled time, current state). Also do not implement the 1.6 observations — they are backlog only until the user asks.
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
@@ -754,13 +888,13 @@ as the 2.2 record describes).
    - `top_bar`: clock (24h, America/Toronto) — time + date, the Tier 1 anchor
    - `top_left`: weather current (Tier 1), weather forecast (Tier 2, Ottawa, openmeteo)
    - `top_right`: calendar (conditional on ICS_URL, max 10 entries)
-   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; live provider mode when `mock:false` + key, mock otherwise) — see the 2.2/2.3 records
+   - `bottom_bar`: MMM-Commute (conditional on GOOGLE_MAPS_API_KEY) — horizontal strip; MMM-FlightStatus (conditional on AEROAPI_KEY or FLIGHT_STATUS_MOCK=1; live provider mode when `mock:false` + key, mock otherwise) — see the 2.2/2.3/2.4 records
    - `bottom_left`: updatenotification (only renders when an MM update exists)
    - `lower_third` / `bottom_bar`: compliments and newsfeed are **disabled: true** placeholders
    - `fullscreen_above` / `fullscreen_below`: unused
    - Layout + typography live in `config/custom.css` (copied into `MagicMirror/config/custom.css` on start).
 7. **Addresses are in `.env`** (`COMMUTE_HOME_ADDRESS`, `COMMUTE_1_WORK_ADDRESS`, `COMMUTE_2_WORK_ADDRESS`), read server-side only by the node helper, never sent to the browser. `config/config.js` holds only the non-private commute settings (names, flipTime, avoidHighways). See `.env.example` for the full list of required env vars.
-8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.3). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
+8. **Do not implement the 1.6 observations speculatively.** The observation candidates live in the roadmap "Later candidates" backlog and are not the current task (2.5). Do not add modules, resize/reposition the clock, rework the calendar, or add traffic-incident data without a specific new work item from the user.
 9. Refer to `docs/ux/information-hierarchy.md` and `docs/features/phase-1-baseline-dashboard.md` for the layout concepts behind the current arrangement.
 10. Use `execution-roadmap.md` numbering. Stop the server when done (clean handoff) — a stale `node ./serveronly` was found running after the previous session.
 11. **Before adding or restyling a component, read `docs/ux/design-rules.md`.** It captures the current layout/visual rules (type scale, palette, spacing, region conventions, conditional-module stability) and the "checklist before calling a front-end change complete." Keep it in sync when a durable rule changes.

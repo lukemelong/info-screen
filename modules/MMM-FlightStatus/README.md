@@ -11,11 +11,12 @@ AC123 · YUL → YYZ     AC118 · YUL → YVR     UA712 · YOW → EWR
 Departure 18:30       In flight · ETA 19:12  Delayed 47 min · New departure 19:17
 ```
 
-**Phase 2 status (roadmap 2.3):** the module loads and, depending on
+**Phase 2 status (roadmap 2.4):** the module loads and, depending on
 configuration, serves either **live FlightAware AeroAPI data** (provider mode)
 or the deterministic **mock data** set covering every flight state (mock
-mode). Basic lookup is implemented; polling/caching (2.7) and full provider
-normalization (2.4) are not yet — see "Roadmap notes".
+mode). Provider responses are fully normalized onto the internal statuses,
+with airline display names and delay reasoning (2.4). Polling/caching (2.7) is
+not yet — see "Roadmap notes".
 
 ## Security
 
@@ -86,7 +87,7 @@ onto this shape, and the UI depends only on it:
 ```js
 {
   id: "ACA123-1786949713-airline-1342p",  // stable identifier (fa_flight_id in provider mode)
-  airline: "AC",                          // display name (full names land in 2.4)
+  airline: "Air Canada",                  // display name (operator_iata -> name, 2.4)
   flightNumber: "AC123",
   origin: "YYZ",                          // IATA code
   originName: "Toronto Pearson Int'l",    // optional display name
@@ -119,14 +120,55 @@ Verified behavior (2026-08-17, live queries):
 
 - `id` may be an IATA (`AC123`) or ICAO (`ACA123`) ident; both return HTTP 200.
 - The response's `flights[]` holds up to 15 records (one AeroAPI result set,
-  $0.005) sorted by `scheduled_out` **descending** — the **first record is the
-  next/current occurrence**, which is what provider mode uses.
+  $0.005) sorted by `scheduled_out` **descending**. Provider mode picks the
+  **most relevant occurrence** (2.4): the in-air/taxiing record first, then a
+  disrupted-but-uncompleted one (boarding / delayed at the gate / cancelled),
+  then the next upcoming occurrence, then the most recent completed one. The
+  old `flights[0]` rule returned the *furthest-future* record (e.g. for the
+  daily AC509 it was two days out while today's flight was taxiing — verified
+  live 2026-08-17).
 - An unknown/never-heard-of ident returns HTTP 200 with an **empty**
   `flights[]`; the tracked flight degrades to `unknown` ("Status unavailable").
 - An invalid key returns HTTP 401 → `FLIGHT_ERROR`, last-good payload kept.
-- Status mapping is minimal for now: the `cancelled` flag → `cancelled`, the
-  `Scheduled` text → `scheduled`; all other provider statuses degrade to
-  `unknown` until 2.4's full normalization.
+
+### Status normalization (2.4)
+
+Every provider status is translated onto the internal statuses — the UI never
+sees provider terminology. The provider's `status` text is the primary
+signal; `cancelled`/`diverted` booleans are corroborating flags. Per the
+upstream OpenAPI spec, `cancelled` means "no longer being tracked by
+FlightAware" (not always an airline cancellation), so the *text* "Cancelled"
+is authoritative and the bare flag is only trusted when no status text exists.
+`diverted` has no internal status and degrades to `unknown` (roadmap:
+unmapped provider states degrade safely).
+
+| Provider status (verified live unless noted) | Internal status |
+|----------------------------------------------|-----------------|
+| `Scheduled` | `scheduled` |
+| `Scheduled / Delayed`, `Delayed` | `delayed` |
+| `Boarding`, `Boarding / Delayed` (pattern; not observed live) | `boarding` |
+| `Departed`, `Departed / Delayed` (pattern) | `departed` |
+| `Taxiing / Left Gate` | `departed` |
+| `En Route`, `En Route / On Time`, `En Route / Delayed` | `enroute` |
+| `Landed / Taxiing`, `Arrived`, `Arrived / Delayed`, `Arrived / Gate Arrival` | `landed` |
+| `Cancelled` (text), or bare `cancelled` flag with no text | `cancelled` |
+| `Diverted` (text or flag), `Position Only`, anything new/unmapped | `unknown` |
+
+Delayed variants keep their *progress* state (`boarding` / `departed` /
+`enroute` / `landed`) — the client's delayed presentation ("Delayed X min ·
+New departure …") is pre-departure-oriented — and the delay magnitude is
+carried in `delayMinutes`. `Scheduled / Delayed` and standalone `Delayed`
+map to the internal `delayed` status (the "materially disrupted" state from
+the Phase 2 feature doc).
+
+**Delay rule:** `delayMinutes` prefers the provider's `departure_delay`
+(seconds → minutes, rounded; negative = early, per the OpenAPI spec), and
+falls back to `estimated_out − scheduled_out` when it is absent. It is `null`
+when neither signal exists.
+
+**Airline names:** `airline` is the display name looked up from
+`operator_iata` against a small curated map (Air Canada, WestJet, …; no new
+dependency). Unknown codes fall back to the code itself, then the ICAO code.
 
 ## Mock data path
 
@@ -177,12 +219,14 @@ too: `FLIGHT_ERROR` with no data on screen renders a dimmed
 
 ## Roadmap notes
 
-- **2.3 (this session)** — AeroAPI provider integration: server-side key
-  handling, one lookup per configured flight per init, `FLIGHT_DATA` /
-  `FLIGHT_ERROR`, last-good retention, per-flight degradation.
-- **2.4** — full normalization: map every AeroAPI status (boarding, enroute,
-  departed, delayed, landed, diverted…) onto the internal statuses, airline
-  display names, and delay reasoning.
+- **2.3** — AeroAPI provider integration: server-side key handling, one lookup
+  per configured flight per init, `FLIGHT_DATA` / `FLIGHT_ERROR`, last-good
+  retention, per-flight degradation.
+- **2.4 (this session)** — full normalization: every provider status maps onto
+  the internal statuses (table above), airline display names, the
+  `departure_delay`-preferred delay rule, and the most-relevant-occurrence
+  pick (in-air → disrupted-uncompleted → next upcoming → most recent
+  completed).
 - **2.5/2.6** — at-a-glance display requirements and intentional per-state
   presentation (the current state lines are the starting point).
 - **2.7** — refresh interval, stale-data handling, and rate limits (must stay
