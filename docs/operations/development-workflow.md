@@ -54,8 +54,17 @@ The check verifies Node and npm against the required range and exits non-zero on
 
 ### Formatting / linting / testing
 
-- The first custom module (`MMM-Commute`) landed in Phase 1.4. It follows MagicMirror's existing code style and was validated with ad-hoc unit + socket.io integration scripts rather than a committed test suite.
-- Formal tooling is still deferred to Phase 2 (first substantial custom feature): ESLint (flat config) + Prettier for style; a Node test runner (e.g., Vitest) for unit tests.
+- **`npm test` is the committed test command (since 2.9):** it runs every
+  `test/*.test.js` in its own Node process via the zero-dependency runner
+  `test/run.js` (plain `assert` suites — no test framework to install).
+  Current surface: 6 suites / 530 assertions covering `MMM-FlightStatus`
+  (normalization, rendering, refresh/caching, and the 2.9 integration layer:
+  provider-unavailable matrix, malformed/partial data, full
+  provider→normalize→render pipeline). `npm test` needs no running server or
+  API key. The `test/roundtrip-probe*.js` live socket probes are documented
+  tooling for server-requiring validation, not part of `npm test`.
+- The first custom module (`MMM-Commute`) landed in Phase 1.4. It follows MagicMirror's existing code style and was validated with ad-hoc unit + socket.io integration scripts rather than a committed test suite (unchanged — no suite was formalized for it; consider `npm test`-style coverage for future modules).
+- Formal style tooling is still deferred: ESLint (flat config) + Prettier for style. No decision has been made to add them; the plain-`assert` + `npm test` pattern is the current convention.
 - Conventions will be added to this document when that tooling is introduced.
 
 ## Running MagicMirror locally (Phase 0.3)

@@ -381,6 +381,35 @@ The **client consumes the flag since 2.8**: `stale: true` renders the dimmed
   and capped error backoff — far below the 10 result sets/min cap and the
   $5/month free credit (see ADR-010 and "Budget reconciliation" above).
 
+## Testing (roadmap 2.9)
+
+The flight feature has a committed, repeatable test suite. Run it from the
+repo root (no running server, no API key needed):
+
+```sh
+npm test        # all suites, aggregated exit code
+node test/flight-integration-2.9.test.js   # just the 2.9 integration suite
+```
+
+`npm test` runs every `test/*.test.js` in its own Node process via the
+zero-dependency runner `test/run.js`:
+
+| Suite | Asserts | Covers |
+|-------|---------|--------|
+| `flight-helper-2.4.test.js` | 50 | status normalization, delay rule, airline names, most-relevant-occurrence, provider flow |
+| `flight-client-2.5.test.js` | 64 | identity line, per-status state lines, missing-field degradation |
+| `flight-client-2.6.test.js` | 87 | per-state emphasis, CSS conventions, 2.5 regressions |
+| `flight-helper-2.7.test.js` | 79 | state-aware cadence, stale marker, error backoff, timer lifecycle |
+| `flight-client-2.8.test.js` | 124 | imminent countdown, enroute remaining, landed late/early, Stale tag, minute tick |
+| `flight-integration-2.9.test.js` | 126 | provider-unavailable matrix (401/403/429/5xx/network/timeout), malformed/partial data (empty/non-array/missing `flights`, bad JSON, sparse records), full provider→normalize→render pipeline for every state, module-level failure surfaces |
+
+**Live probes** (need a running server + real key; **not** part of `npm
+test`): `node test/roundtrip-probe.js '<config-json>'` for a single
+`FLIGHT_DATA`/`FLIGHT_ERROR`, and `node test/roundtrip-probe-2.7.js
+'<config-json>' <expected-notifications>` to observe the replay-then-refetch
+and timer-triggered refreshes. socket.io-client resolves from the vendored
+MagicMirror install automatically.
+
 ## Roadmap notes
 
 - **2.3** — AeroAPI provider integration: server-side key handling, one lookup
@@ -414,3 +443,8 @@ The **client consumes the flag since 2.8**: `stale: true` renders the dimmed
   tag fed by the 2.7 payload flag (see "Flight UX (roadmap 2.8)" above). A
   per-minute tick keeps live durations honest. Client + CSS only; no
   node-helper/provider/config changes.
+- **2.9 (this session)** — flight integration testing: the ad-hoc /tmp
+  suites were formalized into the committed `test/` suite + `npm test` (see
+  "Testing (roadmap 2.9)" above), adding the provider-unavailable matrix,
+  malformed/partial-data paths, and a full provider→normalize→render
+  pipeline for every state. No module/config behavior changed.

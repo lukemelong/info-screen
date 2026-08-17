@@ -27,3 +27,9 @@ See `docs/INDEX.md` for the documentation tree and task-specific reading guide.
 ## Status
 
 See `docs/roadmap/work-log.md` for the current implementation state and handoff notes.
+
+## Testing
+
+Run the committed flight-module test suite with `npm test` (no server or API
+key needed — see `test/` and `modules/MMM-FlightStatus/README.md` →
+"Testing (roadmap 2.9)").

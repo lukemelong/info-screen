@@ -14,18 +14,20 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `2.9` — `Flight integration testing`
+**Current work item:** `3.1` — `Design tokens` (Phase 3 — Cohesive Dashboard)
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 2.9:
-test representative real/mock scenarios (upcoming, active/in flight, delayed,
-landed, provider unavailable, malformed/partial data) so the flight feature
-is stable enough to become a trusted household information source. The 2.8
-record below documents the at-a-glance flight UX (imminent countdown, enroute
-remaining time, landed late/early, stale tag); 2.9 is the first test-focused
-item — the ad-hoc /tmp test files (2.4–2.8) are the raw material, and a
-decision on formalizing them (a test framework/command) belongs to 2.9.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.1:
+define shared conventions for typography, spacing, sizing, hierarchy,
+borders/separators, status presentation, and animation principles — the first
+Phase 3 item. The 2.9 record below documents the formalized flight test
+suite (`npm test`, `test/`, 530 assertions, incl. the provider-unavailable /
+malformed-data / full-state-pipeline cases) that makes the flight feature a
+trusted household information source; Phase 2 is complete. The 1.6
+observations (scale back type, clock off-center, calendar segmentation, fade
+removal) are the Phase 3 feedstock but remain backlog until a numbered item
+picks them up.
 
 ## Completed
 
@@ -57,6 +59,7 @@ decision on formalizing them (a test framework/command) belongs to 2.9.
 - [DONE] `2.6` — Flight state presentation (completed 2026-08-17; intentional per-state emphasis within the shared palette/type scale, bold+uppercase attention state words, live flight test — see the 2.6 record below).
 - [DONE] `2.7` — Refresh and caching behavior (completed 2026-08-17; state-aware refresh timer 120 min quiescent / 10 min travel, stale marker on replayed data, exponential error backoff 5→60 min keeping lastData — see the 2.7 record below).
 - [DONE] `2.8` — Flight UX (completed 2026-08-17; at-a-glance household-useful content: imminent departure countdown, enroute remaining time, landed late/early detail, dimmed Stale tag fed by the 2.7 payload flag, per-minute tick for live durations — see the 2.8 record below).
+- [DONE] `2.9` — Flight integration testing (completed 2026-08-17; formalized the ad-hoc suites into a committed zero-dependency `test/` suite + `npm test` — 6 suites / 530 assertions incl. a new provider-unavailable / malformed-data / full-state-pipeline integration suite; live mock + provider + bad-key server runs verified; Phase 2 exit met — see the 2.9 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -1392,30 +1395,119 @@ QF9 case.
   the dimmed remaining/late-early segments, and the `Stale` tag need a human
   look.
 
-### Notes for 2.9
+## Flight integration testing — 2.9 record (2026-08-17)
 
-- **2.9 (Flight integration testing)** is the next item: test representative
-  real/mock scenarios — upcoming, active/in flight, delayed, landed, provider
-  unavailable, malformed/partial data — so the flight feature is stable enough
-  to become a trusted household information source.
-- The ad-hoc /tmp suites (test-2.4=50, 2.5=64, 2.6=87, 2.7=79, 2.8=124) are
-  the raw material. A 2.9 decision is whether to formalize them (a test
-  command/framework, e.g. a `test` npm script or a `test/` dir in the module)
-  — no dependency was added yet for this; adding a dev dependency would be a
-  decision for 2.9, and 2.9 is explicitly allowed to add one if it earns it.
-- 2.9 can also cover the mock set's full state coverage end-to-end and the
-  live AC123/WS654 pipeline; the current `config/config.js` `flights[]`
-  (AC123, WS654) are the reference.
+### Outcome
+
+The flight feature now has a **committed, repeatable test suite** covering the
+roadmap 2.9 scenarios — upcoming, active/in flight, delayed, landed, provider
+unavailable, malformed/partial data — so it is stable enough to become a
+trusted household information source (Phase 2 exit). **No module or config
+behavior changed** (2.4–2.8 stay DONE); this item was test infrastructure +
+validation only.
+
+### Decision — formalize the ad-hoc suites (the 2.9 test surface)
+
+**Formalized, zero-dependency:** the five /tmp ad-hoc suites moved into a
+committed `test/` directory at the repo root, with `npm test` as the
+repeatable command. No test framework/dev dependency was added — the suites
+are plain Node `assert` scripts, and a tiny runner (`test/run.js`) executes
+each `*.test.js` in its own process (so the suites' global stubs — fetch,
+setTimeout, Module._load, DOM — can never interfere) and aggregates exit
+codes. Rationale: nothing to install or audit, the suites already existed in
+runnable form, and the pinned Node 26 satisfies them. Vitest / ESLint /
+Prettier remain deferred (per `docs/operations/development-workflow.md`).
+
+- **Ported unchanged:** the five suites' assertions are byte-for-byte the
+  /tmp originals (2.4=50, 2.5=64, 2.6=87, 2.7=79, 2.8=124) — the only edit
+  was replacing the hard-coded `REPO` path with `__dirname`-relative paths.
+  The 2.7 helper tests (cadence/backoff/stale/timer) pass unchanged.
+- **New:** `test/flight-integration-2.9.test.js` (126 assertions) — the
+  integration layer: provider-unavailable matrix, malformed/partial data,
+  full provider→normalize→render pipeline, module-level failure surfaces.
+- **New:** `test/run.js` runner + `package.json` `test` script (`npm test`).
+- **Ported:** `test/roundtrip-probe.js` + `test/roundtrip-probe-2.7.js` (the
+  live socket probes; socket.io-client resolves from the vendored
+  MagicMirror install). They need a running server + real key, so they are
+  **not** part of `npm test` — they are the documented live-check tooling.
+
+### What the new 2.9 suite covers
+
+- **A. Provider unavailable (error matrix):** HTTP 401 / 403 / 429 / 500 /
+  503 each → `serveFlights()` resolves `"error"` (never throws, never kills
+  the dashboard), `FLIGHT_ERROR` carries the status + hint, `lastData` kept,
+  error streak incremented; network `TypeError`; `AbortError` timeout;
+  recovery after consecutive failures (streak reset, fresh payload).
+- **B. Malformed / partial data:** HTTP 200 with empty `flights[]` (per-ident
+  degrade — mixed good+empty idents still produce `FLIGHT_DATA` with the
+  sparse QF9-proven shape); non-array `flights`; missing `flights` key;
+  malformed JSON body (batch `FLIGHT_ERROR`, lastData kept); sparse records
+  (stable 17-key mapped shape, no throw); no-status record → `unknown`;
+  garbage/extra fields ignored.
+- **C. Full state pipeline:** provider record → `mapAeroApiFlight` → client
+  `getDom` (pinned now) for all 9 presentation cases — upcoming far-future,
+  imminent countdown (45m), boarding, departed, enroute (+remaining), delayed
+  (47 min), landed (26 min late), cancelled, unknown — asserting identity
+  line, state line, bright-emphasis segments, and card class per state; mock
+  set end-to-end: 8 cards, all 8 `state-<status>` classes present.
+- **D. Module-level failure surfaces:** `FLIGHT_ERROR` with no data → dimmed
+  `Flight status unavailable`; with last-good data → data kept on screen;
+  empty payload → `Loading…`; stale payload → dimmed `Stale` tag with cards
+  intact; a rejecting fetch resolves `"error"` (helper never rejects).
+
+### Validation performed
+
+- `npm run check` → Node 26.1.0 / npm 11.13.0 ✓; `bash -n
+  scripts/start-mirror.sh` ✓; `node --check` on all 9 test files + `run.js` ✓
+- `npm test` → **6 suites / 530 assertions all pass** (2.4=50, 2.5=64,
+  2.6=87, 2.7=79, 2.8=124, 2.9=126); the five ported suites pass unchanged ✓
+- `npm run config:check` (from `MagicMirror/`) in **dev** (module absent),
+  **mock** (`FLIGHT_STATUS_MOCK=1` → present, `mock:true`), **provider**
+  (`AEROAPI_KEY=dummy` → present, `mock:false`) ✓
+- Full server run, **mock** (`env -u AEROAPI_KEY FLIGHT_STATUS_MOCK=1 node
+  ./serveronly`): HTTP 200 ✓; round-trip `FLIGHT_DATA` source `mock`, 8
+  flights, all statuses ✓; served `/config/` `bottom_bar` "Flights"
+  `mock:true` ✓; served JS/CSS contain the 2.8 content ✓; no log errors ✓
+- Full server run, **provider** (real `.env` key): HTTP 200 ✓; cold-start
+  round-trip source `aeroapi`: **AC123 → scheduled, Air Canada, YYZ→YVR** and
+  **WS654 → unknown** (per-ident degrade) ✓; log "next provider refresh in
+  120 min (state cadence)" (quiescent) ✓; warm reconnect: **replay first**
+  (same `fetchedAt`, `stale:false`) then **refetch** ✓
+- **Live active flight:** a flight in the `departed` state flipped the log to
+  the 10 min travel cadence; replay + refetch verified ✓
+- Full server run, **bad key** (`AEROAPI_KEY=dummy`): HTTP 200 (dashboard
+  alive) ✓; round-trip → `FLIGHT_ERROR` "AeroAPI HTTP 401 — invalid or
+  unauthorized API key" ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — human review only (AGENTS.md
+  principle 12); 2.9 changed no rendering, so no new visual review needed.
+
+### Decisions / notes
+
+- **`test/` at the repo root, not `modules/MMM-FlightStatus/test/`** — the
+  start script syncs `modules/` into the vendored install, and a nested test
+  dir would be copied along; root `test/` keeps the runner and npm script
+  simple. `npm test` requires no running server or API key.
+- **The live probes are documented tooling, not part of `npm test`** — they
+  need a server + real key (or mock env) and are for the validation steps of
+  future sessions (`test/roundtrip-probe.js '<config-json>'`,
+  `test/roundtrip-probe-2.7.js '<config-json>' <expected-count>`).
+- **Phase 2 exit condition met:** the flight feature is stable enough to be a
+  trusted household information source — every internal state, every
+  provider failure mode, and the malformed/partial data paths are covered by
+  the committed suite, and the live pipeline (incl. a real flight
+  in an active state) was verified end-to-end this session.
 - The 2.7 cadence options (`updateInterval`, `activeUpdateInterval`,
-  `imminentWindow`, `staleAfterMinutes`, error backoff) are still **not wired
-  into `config/config.js`** — the defaults are operative. Wiring them (or
-  leaving mock mode on) is a separate question from 2.9.
+  `imminentWindow`, `staleAfterMinutes`, error backoff) remain **not wired
+  into `config/config.js`** — the defaults are operative. Wiring them is a
+  config change, not part of 2.9.
 
 ### For the next agent session
 
 0. **Agents cannot view or process images.** Never use screenshots/screenshot analysis as a validation step for front-end changes — it fails and stalls the session. Visual validation of the rendered dashboard is **human review only** (see `AGENTS.md` principle 12 and `docs/operations/development-workflow.md` → "Visual/UX validation is human-only").
-1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `2.9`.
-2. The current work item is **2.9 — `Flight integration testing`**, status TODO. 2.1–2.8 are DONE — see the 2.2 (skeleton/mock contract), 2.3 (provider integration + verified AeroAPI response shape), 2.4 (full normalization: statuses, airline names, delay rule, most-relevant-occurrence pick), 2.5 (at-a-glance identity line with airline, per-status state lines), 2.6 (intentional per-state presentation incl. the live flight test), 2.7 (state-aware refresh 120 min quiescent / 10 min travel, stale marker, error backoff — server-side only), and 2.8 (flight UX: imminent departure countdown, enroute remaining time, landed late/early, dimmed Stale tag, per-minute tick — client + CSS only) records above. `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. 2.9 tests representative real/mock scenarios (upcoming, active/in flight, delayed, landed, provider unavailable, malformed/partial data) so the flight feature becomes a trusted household source; the ad-hoc /tmp suites (2.4–2.8) are the raw material. Also do not implement the 1.6 observations — they are backlog only until the user asks.
+1. Read `AGENTS.md`, this file, and `docs/roadmap/execution-roadmap.md` item `3.1`.
+2. The current work item is **3.1 — `Design tokens` (Phase 3 — Cohesive Dashboard)**, status TODO. **Phase 2 is complete**: 2.1–2.9 are DONE — see the 2.9 record above (formalized `npm test` suite: 6 suites / 530 assertions in `test/`, incl. provider-unavailable / malformed-data / full-state-pipeline coverage) and the 2.2–2.8 records (module skeleton + mock contract, AeroAPI provider integration, full normalization, at-a-glance display, per-state presentation, refresh/caching/stale/backoff, flight UX). `AEROAPI_KEY` is set in the user's `.env`; provider mode is live. **Do not implement the 1.6 observations speculatively** — they are backlog (roadmap "Later candidates") until a numbered item (likely 3.1/3.2) picks them up; the 3.1 work is design tokens only (typography, spacing, sizing, hierarchy, borders/separators, status presentation, animation principles).
 3. Development happens on the macOS workstation. MagicMirror 2.37.0 is in `MagicMirror/` (git-ignored). **Start flow:** `npm start` (prod) or `npm run dev` (dev) from the repo root. The start script copies `config/config.js` + `config/custom.css` into the vendored install and syncs custom modules from `modules/` → `MagicMirror/modules/`. See `docs/operations/development-workflow.md`.
 4. **Do not attempt Phase 0 items 0.4–0.7** — they are deferred until Ubuntu/Pi infrastructure is set up.
 5. Toolchain: `nvm use` → Node 26.1.0 / npm 11.13.0. Run `npm run check`. The start script unsets `npm_config_prefix` before sourcing nvm, so `npm start`/`npm run dev` work even when the parent shell has it set.
