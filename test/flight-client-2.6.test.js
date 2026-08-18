@@ -160,12 +160,12 @@ console.log("== CSS: .bright state-word rule ==");
 {
 	const css = fs.readFileSync(path.join(REPO, "modules/MMM-FlightStatus/MMM-FlightStatus.css"), "utf8");
 	okTrue(css.includes(".MMM-FlightStatus .mmm-flightstatus-state .bright"), "state-line .bright selector present");
-	okTrue(css.includes("font-weight: 600"), "weight signal present");
+	okTrue(css.includes("font-weight: var(--font-weight-semibold)"), "weight signal references the shared semibold token (3.1 token layer; value 600 per config/custom.css)");
 	okTrue(css.includes("text-transform: uppercase"), "uppercase signal present (feature-doc caps state words)");
 	okTrue(!/\#[0-9a-fA-F]{3,6}/.test(css), "no new hex colors introduced");
-	// 2.6 adds no font-size declarations at all (the existing 0.75rem/1rem
-	// match the type scale and predate 2.6); the weight/caps rule is a text
-	// signal, not a new size.
+	// 2.6 adds no font-size declarations at all (the two existing ones —
+	// state xsmall + main small — reference the shared type-scale tokens
+	// since 3.1); the weight/caps rule is a text signal, not a new size.
 	eq((css.match(/font-size\s*:/g) || []).length, 2, "font-size declarations unchanged (state xsmall + main small)");
 }
 

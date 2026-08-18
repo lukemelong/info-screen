@@ -21,7 +21,8 @@ This directory is deliberately split so an agent can load only the context relev
 ### User experience
 
 - `ux/information-hierarchy.md` — what belongs on the screen, priority, states, and future interaction.
-- `ux/design-rules.md` — visual/layout rules: type scale, palette, spacing, region conventions, and the checklist for adding a component.
+- `ux/design-tokens.md` — the Phase 3.1 token reference: typography, spacing, sizing, hierarchy, borders/separators, status presentation, and animation principles.
+- `ux/design-rules.md` — durable visual/layout rules: region conventions, conditional-module stability, emphasis conventions, and the checklist for adding a component.
 
 ### Delivery
 

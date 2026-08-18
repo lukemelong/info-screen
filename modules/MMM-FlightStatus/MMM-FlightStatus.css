@@ -1,42 +1,46 @@
 /* MMM-FlightStatus
  *
- * Layout consistent with docs/ux/design-rules.md: a Tier-3 conditional strip
- * in the bottom_bar, using the shared type scale, the palette variables, and
- * the same gap rhythm as the commute strip. No new sizes/colors/gaps — the
- * .bright / .dimmed classes are MagicMirror globals that resolve to
- * --color-text-bright / --color-text-dimmed from config/custom.css.
+ * Layout consistent with docs/ux/design-rules.md and the Phase 3.1 token
+ * surface (docs/ux/design-tokens.md): a Tier-3 conditional strip in the
+ * bottom_bar, using the shared type scale, the palette variables, the status
+ * semantics, and the same gap rhythm as the commute strip. No new
+ * sizes/colors/gaps — the .bright / .dimmed classes are MagicMirror globals
+ * that resolve to --color-text-bright / --color-text-dimmed from
+ * config/custom.css; sizes reference the shared tokens (3.1 mechanical
+ * substitution only — no visual change).
  *
  * Roadmap 2.8 added the module-scoped .mmm-flightstatus-stale rule below
  * (align-self only — the tag's size/color reuse the state-line and .dimmed
  * tokens). No other sizes/colors/gaps were introduced.
  */
 
-/* Horizontal strip, centered, wrapping — mirrors .MMM-Commute .mmm-commute. */
+/* Horizontal strip, centered, wrapping — mirrors .MMM-Commute .mmm-commute
+ * via the shared --gap-band-inner token. */
 .MMM-FlightStatus .mmm-flightstatus {
 	display: flex;
 	flex-direction: row;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 3.5rem;
+	gap: var(--gap-band-inner);
 }
 
 /* One compact two-line card per flight. */
 .MMM-FlightStatus .mmm-flightstatus-flight {
-	line-height: 1.4;
+	line-height: var(--line-height-normal);
 	white-space: nowrap;
 	text-align: center;
 }
 
 /* Main line: identity (flight number · route). "small" on the type scale. */
 .MMM-FlightStatus .mmm-flightstatus-main {
-	font-size: 1rem;
+	font-size: var(--font-size-small);
 	color: var(--color-text);
 }
 
 /* State line: secondary by default; .bright segments lead for
  * attention-worthy states (boarding, enroute, delayed, cancelled). */
 .MMM-FlightStatus .mmm-flightstatus-state {
-	font-size: 0.75rem; /* "xsmall" on the type scale */
+	font-size: var(--font-size-xsmall); /* "xsmall" on the type scale */
 	color: var(--color-text-dimmed);
 }
 
@@ -47,7 +51,7 @@
  * --color-text-bright variable via MM's global .bright class. Calm states
  * (scheduled/departed/landed, unavailable) remain dimmed sentence case. */
 .MMM-FlightStatus .mmm-flightstatus-state .bright {
-	font-weight: 600;
+	font-weight: var(--font-weight-semibold);
 	text-transform: uppercase;
 }
 

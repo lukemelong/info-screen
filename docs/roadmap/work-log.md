@@ -12,22 +12,22 @@ This file is the persistent handoff/status record for agents.
 
 ## Current state
 
-**Current phase:** Phase 2 — Flight Status (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
+**Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `3.1` — `Design tokens` (Phase 3 — Cohesive Dashboard)
+**Current work item:** `3.2` — `Layout redesign` (Phase 3 — Cohesive Dashboard)
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.1:
-define shared conventions for typography, spacing, sizing, hierarchy,
-borders/separators, status presentation, and animation principles — the first
-Phase 3 item. The 2.9 record below documents the formalized flight test
-suite (`npm test`, `test/`, 530 assertions, incl. the provider-unavailable /
-malformed-data / full-state-pipeline cases) that makes the flight feature a
-trusted household information source; Phase 2 is complete. The 1.6
-observations (scale back type, clock off-center, calendar segmentation, fade
-removal) are the Phase 3 feedstock but remain backlog until a numbered item
-picks them up.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.2:
+rework the overall screen based on information hierarchy rather than the
+default module arrangement. Item 3.1 (below) is DONE: the design-token
+surface (typography, spacing, sizing, hierarchy, borders/separators, status
+presentation, animation principles) lives in `docs/ux/design-tokens.md` +
+the token layer in `config/custom.css`. The 1.6 observation candidates (scale
+back type, clock off-center, calendar segmentation, fade removal) remain
+backlog until 3.2+ picks them up — 3.1 explicitly flagged the token values
+3.2 will change (`--font-size` base, `--size-clock-time`, `--gap-band-top`
+normalization) and the 1.6→token mapping is in the 3.1 record.
 
 ## Completed
 
@@ -1534,3 +1534,140 @@ Prettier remain deferred (per `docs/operations/development-workflow.md`).
 4. Identify the next logical work item.
 5. Note unresolved questions rather than burying them in implementation details.
 6. Provide a **handoff prompt for the next work item** in the final response (see `AGENTS.md` principle 13): Task / Pre-reads / Hard rules / Environment / What to do / Acceptance criteria / When done — so the user can paste it into the next session without asking.
+## Design tokens — 3.1 record (2026-08-18)
+
+### Outcome
+
+Phase 3 opened with the design-token surface: shared conventions for
+typography, spacing, sizing, hierarchy, borders/separators, status
+presentation, and animation principles — defined in `docs/ux/design-tokens.md`
+(reference) and implemented as a CSS custom-property layer on `:root` in
+`config/custom.css` (source of truth for values; copied into the vendored
+install on start). **No layout or module rework** — the 1.6 observations
+remain backlog (mapping below). The existing 1.5 values were tokenized in
+place with **zero visual change**; every pre-existing rule now consumes a
+named token.
+
+### What was defined (token surface)
+
+- **Typography:** base `--font-size` / `--font-size-base: 26px`; scale
+  `--font-size-xsmall…xlarge` (0.75 / 1 / 1.5 / 3.25 / 3.75rem — MM-native
+  names, now set explicitly); component size `--size-clock-time: 4.5rem`
+  (grandfathered, re-scaled in 3.2); weights `--font-weight-regular` /
+  `--font-weight-semibold` (500/700 reserved); line heights tight / normal /
+  loose; letter spacing tight / normal; case convention (uppercase reserved
+  for attention segments).
+- **Spacing:** 4px rhythm `--space-1…16`; semantic `--gap-body-*`,
+  `--gap-modules`, `--gap-region-top`, `--gap-band-inner` (rem-based, scales
+  with the base font in 3.2), `--gap-band-top` (18px — off the rhythm,
+  normalize in 3.2).
+- **Sizing:** base-font anchor + scale steps + component size; radii
+  `--radius-sm/md` reserved for 3.2 surfaces.
+- **Hierarchy:** tier→token mapping table (Tier 1/2/3 → size + color +
+  weight) mirroring `information-hierarchy.md`; emphasis levels calm /
+  standard / attention / alert.
+- **Borders/separators:** `--border-width-rule`, `--border-color-rule`,
+  `--border-rule` (the bottom-band divider); rules: group bands not boxes,
+  horizontal-first, render only when the band has content (`:has()`).
+- **Status presentation:** `--color-status-calm` (= dimmed),
+  `--color-status-attention` (= bright), `--color-status-alert`
+  (`#ffb454` — **reserved, not applied**; hue confirmed at 3.3 by human
+  review). The flight 2.6/2.8 per-state mapping is the reference consumer.
+- **Animation principles:** `--duration-fast/normal/slow`,
+  `--ease-standard/emphasized` — **reserved for 3.5**; principles: motion
+  serves state-change awareness, opacity/transform only, quick cross-fade
+  for content change, slow emphasized for prominence change, respect
+  `prefers-reduced-motion`, no animation on steady ticking, refresh must
+  not jar.
+
+### 1.6 observations → token mapping (recorded; NOT applied)
+
+- **Q2 scale-back + clock off-center** → 3.2 value changes: `--font-size`
+  (26px base scaled back slightly), `--size-clock-time` (4.5rem → smaller),
+  and the clock moves off-center (layout work, 3.2). Revises the 1.5
+  clock-as-centered-Tier-1-anchor decision.
+- **Q3 calendar segmentation (Today / This week / This month)** → component
+  work, later candidates; no token change.
+- **Q3 commute traffic delta + causes** → data-source work, later
+  candidates; no token change.
+- **Q4 fade removal** → calendar's `fade: true` / `fadePoint: 0.25`
+  (verified in `MagicMirror/defaultmodules/calendar/calendar.js`) is module
+  config, not CSS; removal is 3.6.
+- **Q5 interactions** → Phase 5 (detail views; the tokens doc reserves Tier 4
+  hierarchy for them).
+
+### Decisions
+
+- **New `docs/ux/design-tokens.md`** is the token reference;
+  `design-rules.md` keeps the durable *rules* and points at it (per its own
+  "migrate/carry over" note). Value authority: `config/custom.css` wins on
+  disagreement.
+- **Token layer in `config/custom.css`** — MM-native names preserved
+  (`--font-size`, `--font-size-*`, `--color-text*`, `--gap-*`) because MM
+  `main.css` consumes them; semantic tokens added alongside.
+- **Mechanical token substitution in module CSS (zero visual change):**
+  `MMM-FlightStatus.css` → `--gap-band-inner`, `--font-size-small/xsmall`,
+  `--font-weight-semibold`, `--line-height-normal`; `MMM-Commute.css` →
+  `--line-height-loose`. The 2.6/2.8 test contract was updated in place:
+  the "weight signal" assertion now checks
+  `font-weight: var(--font-weight-semibold)` (value 600 per custom.css)
+  instead of the literal `font-weight: 600` — intent preserved; **still 530
+  assertions**.
+- **No new dependencies** — the token layer is plain CSS custom properties.
+- **`--color-status-alert: #ffb454`** introduced but intentionally unused;
+  first applied in 3.3/3.6 with human visual review of the hue.
+- **Folded in the pending `modules/MMM-FlightStatus/README.md` edit**
+  (`flights` `origin`/`destination` are optional fallbacks) — verified
+  accurate against `node_helper.js` (`tracked?.origin` fallback on the
+  "Status unavailable" card).
+
+### Unresolved / notes
+
+- **Doc discrepancy:** `docs/features/phase-3-cohesive-dashboard.md` lists
+  3.1 "Visual system" / 3.2 "Priority states" / 3.3 "Layout behavior" /
+  3.4 "Display testing", while `execution-roadmap.md` (the operative
+  numbered queue) lists 3.1 Design tokens … 3.6 Error/loading/empty states.
+  Followed `execution-roadmap.md` per the work-log rule. Recommend a later
+  docs pass to reconcile the feature doc with the roadmap.
+- 2.7 cadence options remain unwired in `config/config.js` (defaults
+  operative) — unchanged from 2.9.
+
+### Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** (2.6/2.8 CSS contract
+  updated for the token layer) ✓
+- `node --check` on the edited test files ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** / **provider** ✓
+- Full server run **mock** (`FLIGHT_STATUS_MOCK=1`): HTTP 200 (2956 bytes);
+  helpers loaded; round-trip `FLIGHT_DATA` source `mock`, 8 flights, all
+  states; served `/config/custom.css` contains the token layer
+  (`--gap-band-inner` ×2); served module CSS contains
+  `--font-weight-semibold` ✓
+- Full server run **provider** (real `.env` key): HTTP 200; helpers loaded;
+  round-trip source `aeroapi`: **AC123 scheduled / Air Canada / YYZ→YVR**
+  (live provider data) and **WS654 → unknown** (per-ident degrade) ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — no visual change was made
+  (token substitution only); human review applies to any 3.2+ visual change
+  (AGENTS.md principle 12).
+
+### For the next agent session
+
+1. The current work item is **3.2 — `Layout redesign` (Phase 3 — Cohesive
+   Dashboard)**, status TODO. Read this record, `docs/ux/design-tokens.md`,
+   `docs/ux/design-rules.md`, `docs/ux/information-hierarchy.md`, and
+   `docs/roadmap/execution-roadmap.md` item 3.2 before starting.
+2. **3.2 may now apply the 1.6 Q2 observation** (scale back the base type
+   via `--font-size`, shrink `--size-clock-time`, move the clock off-center)
+   — that is the flagged token work; the other 1.6 candidates (calendar
+   segmentation, commute deltas, fade removal) stay backlog (3.6/later).
+3. Keep every value change token-driven: edit tokens in `config/custom.css`,
+   not per-component literals; keep `design-tokens.md` in sync (CSS wins on
+   disagreement).
+4. `npm test` must stay green (6 suites / 530 assertions); the 2.6/2.8
+   suites now assert the token references in `MMM-FlightStatus.css`.
+5. Visual changes require human review at `http://localhost:8080` —
+   no screenshots (AGENTS.md principle 12).

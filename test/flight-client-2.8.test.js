@@ -482,7 +482,7 @@ console.log("== CSS ==");
 	okTrue(css.includes(".MMM-FlightStatus .mmm-flightstatus-stale"), "stale tag selector present");
 	okTrue(css.includes("align-self: center"), "stale tag vertical alignment rule present");
 	okTrue(css.includes(".MMM-FlightStatus .mmm-flightstatus-state .bright"), "2.6 .bright state-word selector still present");
-	okTrue(css.includes("font-weight: 600"), "weight signal present");
+	okTrue(css.includes("font-weight: var(--font-weight-semibold)"), "weight signal references the shared semibold token (3.1 token layer; value 600 per config/custom.css)");
 	okTrue(css.includes("text-transform: uppercase"), "uppercase signal present");
 	okTrue(!/\#[0-9a-fA-F]{3,6}/.test(css), "no new hex colors introduced");
 	eq((css.match(/font-size\s*:/g) || []).length, 2, "font-size declarations unchanged (state xsmall + main small) — the tag reuses the state-line token");

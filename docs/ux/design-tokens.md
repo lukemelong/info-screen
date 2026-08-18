@@ -1,0 +1,242 @@
+# Design Tokens
+
+Durable shared visual conventions for the Kitchen Dashboard — the Phase 3
+item 3.1 token surface (`docs/roadmap/execution-roadmap.md`). This document
+is the **reference for the token set**; the values themselves live in
+`config/custom.css` (copied into `MagicMirror/config/custom.css` by
+`scripts/start-mirror.sh`). If a value in this document and the CSS disagree,
+the CSS is correct — update this document.
+
+Companion documents:
+
+- `docs/ux/information-hierarchy.md` — *what* content appears and its
+  priority tiers (the tiers this token set maps to).
+- `docs/ux/design-rules.md` — the durable layout/visual *rules* (region
+  conventions, conditional-module stability, emphasis conventions, the
+  component checklist).
+- `docs/features/phase-3-cohesive-dashboard.md` — Phase 3 objectives.
+
+## Token categories
+
+The token surface covers the seven convention areas from roadmap item 3.1:
+typography, spacing, sizing, hierarchy, borders/separators, status
+presentation, and animation principles.
+
+## Naming conventions
+
+- All tokens are CSS custom properties on `:root` in `config/custom.css`,
+  grouped by area: `--font-*`, `--space-*`, `--gap-*`, `--size-*`,
+  `--color-*`, `--border-*`, `--radius-*`, `--duration-*`, `--ease-*`.
+- MagicMirror-native names are preserved where the framework consumes them
+  (`--font-size`, `--font-size-xsmall…xlarge`, `--color-text*`,
+  `--gap-body-*`, `--gap-modules`); the token layer sets them explicitly so
+  the conventions are visible in one place.
+- Semantic tokens (e.g. `--color-status-alert`, `--gap-band-inner`) express
+  *intent*; a component consumes the semantic token rather than the raw
+  primitive where a semantic exists.
+- Modules must not introduce new hex colors, font sizes, or gap constants
+  when a token fits (component checklist in `design-rules.md`).
+
+## 1. Typography
+
+### Base and scale
+
+| Token | Value | Size @ 26px base | Role |
+|---|---|---|---|
+| `--font-size` / `--font-size-base` | `26px` | — | MM root (`html { font-size }`); all `rem` sizes scale from this. ~30% above the MM default for the 2–3 m viewing distance. 1.6 Q2 asks to scale back "slightly" → a 3.2 value change |
+| `--font-size-xsmall` | `0.75rem` | 19.5px | Secondary detail: flight state lines, dimmed supporting info |
+| `--font-size-small` | `1rem` | 26px | Standard body: flight identity, calendar entries, commute rows, forecast rows |
+| `--font-size-medium` | `1.5rem` | 39px | Section headers, prominent secondary values |
+| `--font-size-large` | `3.25rem` | 84.5px | Tier 1 values: date, current temperature |
+| `--font-size-xlarge` | `3.75rem` | 97.5px | Reserved for the largest Tier 1 moments |
+| `--size-clock-time` | `4.5rem` | 117px | Component size — the clock time only. Sits beyond the scale (grandfathered from 1.5); re-scaled in 3.2 per 1.6 Q2 |
+
+### Weights, line heights, letter spacing
+
+| Token | Value | Role |
+|---|---|---|
+| `--font-weight-regular` | `400` | Default |
+| `--font-weight-semibold` | `600` | Attention state words (with `.bright` + uppercase). `500`/`700` are reserved — add with their first consumer |
+| `--line-height-tight` | `1` | Clock time / large display text |
+| `--line-height-normal` | `1.4` | Compact component text (flight cards). `1.2` is reserved |
+| `--line-height-loose` | `1.5` | Body / commute rows |
+| `--letter-spacing-tight` | `-1px` | Clock time |
+| `--letter-spacing-normal` | `0` | Default |
+
+### Case and weight conventions
+
+- Sentence case is the default for all content.
+- **Uppercase is reserved for attention segments** (`IN FLIGHT`,
+  `DELAYED 47 MIN`, `BOARDING`, `CANCELLED`) — combined with
+  `--color-status-attention` + `--font-weight-semibold`. Do not uppercase
+  calm content.
+- Fonts: MM defaults (`--font-primary: "Roboto Condensed"`,
+  `--font-secondary: "Roboto"`), inherited from the framework. Do not add
+  font families without a numbered item.
+
+## 2. Spacing
+
+### Rhythm scale (4px base)
+
+| Token | Value |
+|---|---|
+| `--space-1` | 4px |
+| `--space-2` | 8px |
+| `--space-3` | 12px |
+| `--space-4` | 16px |
+| `--space-5` | 20px |
+| `--space-6` | 24px |
+| `--space-7` | 28px |
+| `--space-8` | 32px |
+| `--space-10` | 40px |
+| `--space-12` | 48px |
+| `--space-14` | 56px |
+| `--space-16` | 64px |
+
+### Semantic gaps
+
+| Token | Value | Where used |
+|---|---|---|
+| `--gap-body-top` | `var(--space-12)` (48px) | Page gutter |
+| `--gap-body-right` | `var(--space-14)` (56px) | Page gutter |
+| `--gap-body-bottom` | `var(--space-10)` (40px) | Page gutter |
+| `--gap-body-left` | `var(--space-14)` (56px) | Page gutter |
+| `--gap-modules` | `var(--space-8)` (32px) | Stacked modules within a region |
+| `--gap-region-top` | `var(--space-7)` (28px) | Breathing room below the top bar |
+| `--gap-band-inner` | `3.5rem` | Between items in the bottom band (commute + flight strips). Rem-based so it scales with the base font in 3.2 |
+| `--gap-band-top` | `18px` | Bottom-band internal top padding. Off the 4px rhythm (grandfathered from 1.5); normalize onto the scale in 3.2 |
+
+## 3. Sizing
+
+- The base font is the sizing anchor: `--font-size: 26px` (see §1).
+- Size steps = the typography scale (`--font-size-xsmall…xlarge`) plus the
+  component size `--size-clock-time`.
+- Radii are reserved for 3.2 surfaces (nothing currently uses them):
+
+| Token | Value |
+|---|---|
+| `--radius-sm` | 4px |
+| `--radius-md` | 8px |
+
+- Rule: prefer a token step over an arbitrary value. When a one-off value is
+  unavoidable (the grandfathered `--size-clock-time`, `--gap-band-inner`,
+  `--gap-band-top`), record it as a named token with a comment and a
+  normalization target (3.2).
+
+## 4. Hierarchy
+
+Hierarchy is a combination of size + color + weight, mapped to the tiers in
+`docs/ux/information-hierarchy.md`:
+
+| Tier | Content | Size token | Color token | Weight |
+|---|---|---|---|---|
+| 1 — always visible | time, date, current temperature | `--size-clock-time` / `--font-size-large` | `--color-text-bright` | 400 |
+| 2 — normally visible | calendar, forecast, commute | `--font-size-small` / `--font-size-medium` | `--color-text` (headers `--color-text-dimmed`) | 400 |
+| 3 — conditional/high priority | flights, alerts | `--font-size-xsmall` / `--font-size-small` | calm `--color-text-dimmed` → attention `--color-status-attention` | 400 → 600 |
+| 4 — interactive/detail (future) | detail views | Phase 5 work | — | — |
+
+Emphasis levels (the status semantics, §6):
+
+- `calm` — dimmed, sentence case, regular weight. Default for secondary content.
+- `standard` — `--color-text`, regular weight.
+- `attention` — `--color-status-attention` + `--font-weight-semibold` +
+  uppercase. For state words that must catch a glance (boarding, enroute,
+  delayed, cancelled, imminent departure).
+- `alert` — `--color-status-alert`; **reserved**, first applied in 3.3/3.6.
+
+Rule: one emphasis level per line of text; a card leads with its attention
+segment on the state line only.
+
+## 5. Borders / separators
+
+| Token | Value | Role |
+|---|---|---|
+| `--border-width-rule` | `1px` | Standard separator thickness |
+| `--border-color-rule` | `rgba(255, 255, 255, 0.12)` | Subtle light rule on the black background |
+| `--border-rule` | `1px solid rgba(255, 255, 255, 0.12)` | Shorthand for components |
+
+Rules:
+
+- Use separators to group **bands/regions**, not to box every module. No
+  per-module borders or cards on the baseline layout.
+- Horizontal rules fit the landscape wall screen better than vertical ones.
+- A separator renders only when its band has content (the
+  `.region.bottom.bar:has(.module)` pattern); dev mode without conditional
+  modules must not show stray rules.
+- Surface radii are reserved (§3) — surfaces appear with 3.2.
+
+## 6. Status presentation
+
+Status = how a module communicates the current state of its data (flight
+state, freshness, availability).
+
+| Token | Value | Convention |
+|---|---|---|
+| `--color-status-calm` | `var(--color-text-dimmed)` | Stable/satisfactory states: scheduled (far future), departed, landed, unknown, unavailable, stale tag. Sentence case, regular weight |
+| `--color-status-attention` | `var(--color-text-bright)` | States worth a glance: boarding, enroute, delayed, cancelled, imminent departure. `.bright` + semibold + uppercase on the state word |
+| `--color-status-alert` | `#ffb454` (warm amber) | **Reserved** for 3.3 priority/alert states and the 3.6 alert overlay. Not used anywhere yet; exact hue confirmed by human review when first applied |
+
+Notes:
+
+- The flight module's per-state mapping (2.6/2.8) is the reference consumer:
+  attention states lead their state line bright + semibold + uppercase; calm
+  states stay dimmed sentence case; the `Stale` tag is a calm honesty signal
+  (dimmed), never an alarm.
+- Do not invent new status colors per module. Three levels (calm / attention /
+  alert) is the convention; expand only with a numbered item.
+- Positive/ok states (e.g. landed on time) use `calm`, not green — a constant
+  green would imply urgency.
+
+## 7. Animation principles
+
+Tokens are **reserved** — nothing animates yet; first applied in 3.5
+("Transitions and state changes"):
+
+| Token | Value |
+|---|---|
+| `--duration-fast` | `150ms` |
+| `--duration-normal` | `250ms` |
+| `--duration-slow` | `400ms` |
+| `--ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` |
+| `--ease-emphasized` | `cubic-bezier(0.2, 0, 0, 1)` |
+
+Principles:
+
+1. **Motion serves state-change awareness, not decoration.** No idle/looping
+   animation on a glance-first display.
+2. **Animate opacity and transform only** — GPU-friendly, no layout reflow.
+   Never animate width/height/top/margin for state changes.
+3. **Content change** (new data): quick cross-fade,
+   ≤ `--duration-fast`/`--duration-normal`.
+4. **Prominence change** (3.3 priority states): slow, emphasized,
+   ≤ `--duration-slow`.
+5. **Respect `prefers-reduced-motion`** — disable non-essential motion.
+6. **Steady ticking** (clock minute, live countdowns) updates in place
+   without animation.
+7. **Refresh must not jar** — prefer in-place text updates over whole-module
+   re-animation.
+
+## How the 1.6 observations map to this token set
+
+Recorded in full in `docs/roadmap/work-log.md` → "Design tokens — 3.1 record".
+In brief:
+
+- **Q2 scale-back + clock off-center** → value changes to `--font-size`
+  (base), `--size-clock-time`, and the layout in 3.2.
+- **Q3 calendar segmentation** → new component work (later candidates), not a
+  token change.
+- **Q3 commute traffic delta/causes** → data-source work (later candidates),
+  not a token change.
+- **Q4 fade removal** → calendar's `fade: true` / `fadePoint: 0.25` module
+  config (3.6), not a token change.
+- **Q5 interactions** → Phase 5 (detail views use Tier 4 hierarchy).
+
+**None are applied yet** (roadmap rule: no speculative implementation).
+
+## Relationship to other docs
+
+- Values/authority: `config/custom.css` (this doc is the reference; CSS wins
+  on disagreement).
+- Rules/checklist: `docs/ux/design-rules.md`.
+- Content priority: `docs/ux/information-hierarchy.md`.
+- Phase objectives: `docs/features/phase-3-cohesive-dashboard.md`.

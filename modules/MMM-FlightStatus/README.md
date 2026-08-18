@@ -84,7 +84,7 @@ if (process.env.AEROAPI_KEY || process.env.FLIGHT_STATUS_MOCK === "1") {
 |--------|------|---------|-------------|
 | `timezone` | string | `"America/Toronto"` | IANA timezone used to format times |
 | `mock` | boolean | `true` | `true` → deterministic mock data; `false` (with `AEROAPI_KEY` set) → live provider lookups |
-| `flights` | array | `[]` | Tracked flights: `{ id, origin, destination }` — `id` is the flight ident queried on AeroAPI (IATA or ICAO, e.g. `AC123`). Mock mode serves its own state-coverage set |
+| `flights` | array | `[]` | Tracked flights: `{ id }` required, `origin`/`destination` **optional fallbacks**. `id` is the flight ident queried on AeroAPI (IATA or ICAO, e.g. `AC123`/`ACA123`). The provider always supplies origin/destination for real flights; the config values are shown only on the "Status unavailable" card when the provider has no data for the ident (they keep that card identifiable instead of `? → ?`). Mock mode serves its own state-coverage set |
 | `updateInterval` | number (min) | `120` | Quiescent refresh cadence (2.7): no flight is travel-relevant (far-future scheduled / landed / cancelled / unknown). See "Refresh and caching behavior (2.7)" for the budget reconciliation |
 | `activeUpdateInterval` | number (min) | `10` | Travel-mode refresh cadence (2.7): any flight is boarding / departed / enroute / delayed, or scheduled to depart within `imminentWindow` |
 | `imminentWindow` | number (min) | `60` | A `scheduled` flight departing within this window counts as travel-relevant → travel-mode cadence (2.7); the **client uses the same window** to render a bright departure countdown on that flight (2.8) |

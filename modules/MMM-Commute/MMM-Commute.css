@@ -1,4 +1,9 @@
+/* MMM-Commute — layout consistent with the Phase 3.1 token surface
+ * (docs/ux/design-tokens.md). Only the shared line-height token is used;
+ * spacing/type live in config/custom.css (the strip's gap is the shared
+ * --gap-band-inner token). */
+
 .MMM-Commute .mmm-commute-row {
-	line-height: 1.5;
+	line-height: var(--line-height-loose);
 	white-space: nowrap;
 }
