@@ -14,20 +14,24 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `3.5` — `Transitions and state changes` (Phase 3 — Cohesive Dashboard)
+**Current work item:** `3.6` — `Error/loading/empty states` (Phase 3 — Cohesive Dashboard)
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.5:
-use subtle motion when information changes in ways that benefit user
-awareness. Dependencies are satisfied: 3.1–3.4 all DONE (3.4 record below).
-The 3.1 token layer already reserves the animation tokens
-(`--duration-fast/normal/slow`, `--ease-standard/emphasized`) and
-`docs/ux/design-tokens.md` §7 carries the animation principles — 3.5 is
-their first application. The `--color-status-alert` hue used by 3.3's
-`urgent` level still requires human visual review at `http://localhost:8080`
-(mock mode shows the cancelled AC888 card in amber) before it is treated as
-final. Do not begin 3.6 until 3.5 is validated.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.6:
+ensure modules have intentional behavior when data is loading, unavailable,
+empty, stale, or partially populated. Dependencies are satisfied: 3.1–3.5
+all DONE (3.5 record below). 3.5 applied the reserved animation tokens —
+the flight module's content-change cross-fade (fast, `--duration-normal`)
+and prominence-change emphasis (`--duration-slow`), `prefers-reduced-motion`
+respected. Known 3.6-relevant backlog: the calendar's `fade: true` /
+`fadePoint: 0.25` removal (1.6 Q4 — flagged "down the road" by the user),
+plus the loading/empty/error-state audit across modules. The
+`--color-status-alert` hue used by 3.3's `urgent` level still requires human
+visual review at `http://localhost:8080` (mock mode shows the cancelled
+AC888 card in amber) before it is treated as final. Do not begin 3.6 until
+the user has reviewed the 3.5 motion at `http://localhost:8080` (mock mode:
+data refresh cross-fades; reduced-motion users see none).
 
 ## Completed
 
@@ -64,6 +68,7 @@ final. Do not begin 3.6 until 3.5 is validated.
 - [DONE] `3.2` — Layout redesign (completed 2026-08-18; information-hierarchy layout — time top-left + temperature top-right as the Tier 1 anchors, calendar under time, forecast under temperature — with the 1.6 Q2 observation applied as token value changes only: `--font-size` 26→24px, `--size-clock-time` 4.5→3.5rem, `--gap-band-top` normalized to `var(--space-5)`; see the 3.2 record below).
 - [DONE] `3.3` — Priority states (completed 2026-08-18; shared normal/important/urgent prominence contract — `mm-priority-*` classes in `config/custom.css` — with `--color-status-alert` first applied as the `urgent` level on cancelled flights, the reference consumer; see the 3.3 record below).
 - [DONE] `3.4` — Conditional prominence (completed 2026-08-18; the flight module's attention states — boarding / enroute / delayed / imminent-scheduled countdown — now carry the shared `mm-priority-important` class state-driven, the first real consumer of the *important* level; no rules engine / Phase 6, no per-module prominence CSS, zero visual change by design; see the 3.4 record below).
+- [DONE] `3.5` — Transitions and state changes (completed 2026-08-18; first application of the reserved animation tokens — content changes cross-fade at `--duration-normal`, prominence changes at `--duration-slow`, steady ticking stays animation-free, `prefers-reduced-motion` always disables motion; no new token values, no per-module animation constants; see the 3.5 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -2006,3 +2011,151 @@ candidates were touched.
 4. `npm test` must stay green (6 suites / 530 assertions); keep every value
    token-driven; no screenshots (AGENTS.md principle 12); one numbered item
    per session — do not begin 3.6.
+
+## Transitions and state changes — 3.5 record (2026-08-18)
+
+### Outcome
+
+Roadmap 3.5 applied the reserved animation tokens (3.1) for the first time:
+subtle, state-change-aware motion on the flight module's updateDom — a fast
+standard cross-fade for content changes, a slow emphasized one for
+prominence changes, **no** animation on steady ticking, and
+`prefers-reduced-motion` always respected. No rules engine, no Phase 6, and
+none of the 1.6 backlog candidates were touched. The animation tokens are
+consumed **at runtime from the token layer** (`--duration-normal` /
+`--duration-slow` read via `getComputedStyle`), so there are no per-module
+animation constants and the previous jarring default
+(`animationSpeed: 1000` → whole-module 1s hide/show fade) is gone.
+
+### Decision — which state changes get motion, and how (the 3.5 contract)
+
+- **Content change** (new FLIGHT_DATA — including the error-with-no-data
+  state) → **fast standard cross-fade** at `--duration-normal` (250 ms;
+  MagicMirror's opacity-only updateDom fade, 125 ms per half). This is the
+  "quick cross-fade" of design-tokens.md §7 principle 3.
+- **Prominence change** (a card rising/falling between the shared
+  `mm-priority-*` levels — e.g. a scheduled flight entering the imminent
+  departure window, or a cancellation) → **slow emphasized cross-fade** at
+  `--duration-slow` (400 ms; principle 4). Detected per flight by comparing
+  the previous render's `stateParts()` priority classes with the new
+  payload (`_prominenceChanged()`); the first payload is never a prominence
+  change (nothing to compare against → standard fast fade).
+- **Steady ticking** (clock minute; the module's per-minute countdown /
+  remaining-time refresh) → in-place update via `updateDom(0)`, **no
+  animation** (principle 6; unchanged from 2.8's `refreshDynamicSegments`).
+- **`prefers-reduced-motion` always wins**: `contentChangeSpeed()` returns 0
+  (no fade) whenever the media query matches — even if a module config sets
+  `animationSpeed` — backed by a `@media (prefers-reduced-motion: reduce)`
+  guard in `config/custom.css` that disables module-added transitions/
+  animations (principle 5).
+- **Ease:** the updateDom fade's timing function is bound to the reserved
+  `--ease-standard` token via
+  `.module.MMM-FlightStatus { transition-timing-function: var(--ease-standard) !important; }`
+  (MagicMirror sets an inline `transition: opacity …` whose timing would
+  otherwise default to the browser's `ease`). `--ease-emphasized` and
+  `--duration-fast` remain **reserved**: MM's rebuild-based fade cannot
+  apply a per-update easing, so the emphasized ease is reserved for future
+  in-place class-driven transitions (recorded in design-tokens.md §7 and
+  design-rules.md).
+- **Not built:** rules engine / Phase 6 context computation, and the 1.6
+  backlog candidates (calendar segmentation, commute deltas, fade removal —
+  3.6/later).
+
+### Files changed
+
+- `modules/MMF-FlightStatus/MMM-FlightStatus.js` —
+  - `defaults.animationSpeed: 1000` → **`null`** (token-driven; a numeric
+    value is now a deliberate static opt-in, 0 = never animate);
+  - new 3.5 helpers: `contentChangeSpeed(prominenceChanged)` (reduced-motion
+    → 0; explicit numeric config → that value; else
+    `--duration-slow`/`--duration-normal` from the token layer),
+    `_prefersReducedMotion()`, `_tokenDuration()`, `prominenceLevel()`
+    (derived from the actual rendered `stateParts()` classes so it cannot
+    drift from display), `_captureProminence()`, `_prominenceChanged()`;
+  - `socketNotificationReceived` now computes the prominence change against
+    the previous render before overwriting `flightData` and calls
+    `updateDom(this.contentChangeSpeed(prominenceChanged))` for both
+    FLIGHT_DATA and the error-with-no-data path; `_preProminence` instance
+    state added; header doc comment updated.
+  - No change to `getDom()` output, `stateParts()`, or the per-minute tick
+    (`updateDom(0)`) — steady ticking is untouched.
+- `config/custom.css` — Animation token block comment updated ("Phase 3.5 —
+  first applied"); new "Motion (Phase 3.5)" section: the
+  `--ease-standard` timing-function override for `.module.MMM-FlightStatus`
+  and the `@media (prefers-reduced-motion: reduce)` guard (`.module, .module
+  * { animation/transition: none !important }`). No new token values.
+- `docs/ux/design-tokens.md` — §7 rewritten: tokens marked first-applied,
+  per-token "Applied in 3.5" column, and each of the 7 principles annotated
+  with how 3.5 applies it.
+- `docs/ux/design-rules.md` — new durable section "Motion / transitions
+  (Phase 3.5)": token-driven-only, the three treatments, reduced-motion
+  rule, opacity+transform-only, no idle animation, `animationSpeed` as
+  static opt-in, `--ease-emphasized`/`--duration-fast` reservation note.
+- `docs/roadmap/work-log.md` — this record; Current Work Item → 3.6.
+
+### Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** (no test files
+  changed — the 2.5–2.9 suites are unaffected: getDom/stateParts output and
+  the module CSS contract are unchanged) ✓
+- A 28-assertion **ad-hoc probe** (not committed) exercised the new 3.5
+  logic directly: token fallback (no DOM → 0), explicit numeric opt-in,
+  reduced-motion wins over explicit config, `--duration-normal` (250 ms)
+  vs `--duration-slow` (400 ms) selection, `_tokenDuration` parsing,
+  `prominenceLevel` per state (cancelled→urgent, boarding/enroute/delayed→
+  important, far-future scheduled/departed/landed/unknown→none),
+  `_prominenceChanged` (first payload false; identical payload false;
+  scheduled→imminent true; cancelled→scheduled true; new id true), and the
+  `socketNotificationReceived` wiring ✓
+- `node --check` on `MMM-FlightStatus.js` ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** (`FLIGHT_STATUS_MOCK=1`) / **provider** (`AEROAPI_KEY=dummy`) ✓
+- Module→region map unchanged from 3.4 (config.js not touched): dev =
+  clock `top_left`, weather ×2 `top_right`, updatenotification
+  `bottom_left`; mock = + flights `bottom_bar`; prod = + calendar
+  `top_left`, commute + flights `bottom_bar`. No module in `top_bar` ✓
+  (config:check verified in all three; served config verified on the
+  provider run)
+- Full server run **mock** (`FLIGHT_STATUS_MOCK=1`, calendar/commute
+  unset): HTTP 200 (2956 bytes); helpers loaded; round-trips via
+  `test/roundtrip-probe.js` (source `mock`, 8 flights, all states incl.
+  cancelled) and `test/roundtrip-probe-2.7.js` (replay + refetch,
+  `stale: false` both); served `/config/custom.css` carries the Motion
+  (3.5) markers (ease override + reduced-motion media query + duration
+  tokens); served module CSS unchanged (2 font-size declarations); served
+  module JS carries `contentChangeSpeed` / `_prominenceChanged` /
+  `_prefersReducedMotion` / `_tokenDuration` ✓
+- Full server run **provider** (real `.env` key): HTTP 200; all helpers
+  loaded; round-trip source **aeroapi**: **AC123 scheduled / Air Canada /
+  YYZ→YVR** (live provider data) and **WS654 → unknown** (per-ident
+  degrade — the expected WARN only); 2.7 probe source `aeroapi`,
+  `stale: false`, count 2 ✓
+- Server stopped after each validation run; port 8080 free; no stale
+  `serveronly` processes ✓
+- **Visual rendering NOT agent-verified** — this item introduces motion, so
+  per AGENTS.md principle 12 the user must review the rendered dashboard at
+  `http://localhost:8080` (mock mode: watch a data refresh — the strip
+  cross-fades at ~250 ms; a prominence rise — e.g. mock AC123 crossing into
+  its departure window — fades at ~400 ms; reduced-motion users see no
+  fade). Still pending human review: the 3.3 `--color-status-alert` hue on
+  the cancelled AC888 card in mock mode (see the 3.3 record).
+
+### For the next agent session
+
+1. The current work item is **3.6 — `Error/loading/empty states` (Phase 3 —
+   Cohesive Dashboard)**, status TODO. Read this record, the 3.1–3.5
+   records, `docs/ux/design-tokens.md` (§6 status presentation — the 3.6
+   alert overlay is a noted later use of `--color-status-alert`), and
+   `docs/roadmap/execution-roadmap.md` item 3.6 before starting.
+2. 3.6 backlog candidates already flagged: the calendar's `fade: true` /
+   `fadePoint: 0.25` removal (1.6 Q4 — user-flagged "down the road", likely
+   part of the empty/partial-state audit), and the flight module's
+   `Loading…` / `Flight status unavailable` fallbacks (2.5/2.9 already
+   cover the render paths — 3.6 makes the *states* intentional across
+   modules).
+3. `--color-status-alert` hue is still pending human review — do not treat
+   #ffb454 as final until the user has seen the cancelled card in mock mode.
+4. `npm test` must stay green (6 suites / 530 assertions); keep every value
+   token-driven; no screenshots (AGENTS.md principle 12); one numbered item
+   per session.

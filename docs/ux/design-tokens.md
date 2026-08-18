@@ -239,32 +239,44 @@ Notes:
 
 ## 7. Animation principles
 
-Tokens are **reserved** — nothing animates yet; first applied in 3.5
-("Transitions and state changes"):
+Tokens are **first applied in 3.5** ("Transitions and state changes") — the
+reserved `--duration-*` / `--ease-*` tokens are consumed by
+MMM-FlightStatus's updateDom transitions (and the token-layer CSS), with
+**no new values**:
 
-| Token | Value |
-|---|---|
-| `--duration-fast` | `150ms` |
-| `--duration-normal` | `250ms` |
-| `--duration-slow` | `400ms` |
-| `--ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` |
-| `--ease-emphasized` | `cubic-bezier(0.2, 0, 0, 1)` |
+| Token | Value | Applied in 3.5 |
+|---|---|---|
+| `--duration-fast` | `150ms` | reserved (quickest cross-fade; not yet wired) |
+| `--duration-normal` | `250ms` | **content change** (new FLIGHT_DATA, error-with-no-data) — the flight module's `updateDom` fade |
+| `--duration-slow` | `400ms` | **prominence change** — a card rising/falling between the shared `mm-priority-*` levels (3.3/3.4) uses the slow emphasized cross-fade |
+| `--ease-standard` | `cubic-bezier(0.4, 0, 0.2, 1)` | **the updateDom fade's timing function** — via the `.module.MMM-FlightStatus { transition-timing-function: … !important }` rule in `config/custom.css` (MagicMirror sets an inline `transition: opacity …` whose timing would otherwise default to the browser's `ease`) |
+| `--ease-emphasized` | `cubic-bezier(0.2, 0, 0, 1)` | reserved — for future **in-place** class-driven transitions; MagicMirror's rebuild-based fade cannot apply it |
 
-Principles:
+How 3.5 applies the principles:
 
 1. **Motion serves state-change awareness, not decoration.** No idle/looping
    animation on a glance-first display.
 2. **Animate opacity and transform only** — GPU-friendly, no layout reflow.
-   Never animate width/height/top/margin for state changes.
-3. **Content change** (new data): quick cross-fade,
-   ≤ `--duration-fast`/`--duration-normal`.
-4. **Prominence change** (3.3 priority states): slow, emphasized,
-   ≤ `--duration-slow`.
-5. **Respect `prefers-reduced-motion`** — disable non-essential motion.
+   Never animate width/height/top/margin for state changes. (The updateDom
+   fade is opacity-only.)
+3. **Content change** (new data): quick cross-fade, ≤
+   `--duration-fast`/`--duration-normal`. Applied: MMM-FlightStatus reads
+   `--duration-normal` at runtime (`contentChangeSpeed()` in
+   `MMM-FlightStatus.js`) — no per-module animation constant.
+4. **Prominence change** (3.3 priority states): slow, emphasized, ≤
+   `--duration-slow`. Applied: the flight module detects a card rising/
+   falling between `mm-priority-*` levels (derived from the rendered
+   `stateParts()` classes) and uses `--duration-slow` for that update.
+5. **Respect `prefers-reduced-motion`** — `contentChangeSpeed()` returns 0
+   (no fade) whenever the media query matches, and `config/custom.css` has
+   a `@media (prefers-reduced-motion: reduce)` guard that disables
+   module-added transitions/animations.
 6. **Steady ticking** (clock minute, live countdowns) updates in place
-   without animation.
-7. **Refresh must not jar** — prefer in-place text updates over whole-module
-   re-animation.
+   without animation. Applied: the flight module's per-minute
+   `refreshDynamicSegments()` keeps `updateDom(0)`.
+7. **Refresh must not jar** — the 3.5 cross-fades are quick (250/400 ms)
+   opacity fades, and identical content is skipped by MagicMirror's
+   `moduleNeedsUpdate`, so a no-op refresh animates nothing.
 
 ## How the 1.6 observations map to this token set
 

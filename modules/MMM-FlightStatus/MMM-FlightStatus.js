@@ -66,6 +66,18 @@
  *     refreshDynamicSegments tick (start/suspend/resume) that re-renders only
  *     while a visible card shows a countdown or remaining-time segment.
  *
+ * Motion (roadmap 3.5 — first application of the reserved animation tokens):
+ * content changes (new FLIGHT_DATA, incl. the error-with-no-data state)
+ * cross-fade via MagicMirror's updateDom fade at the reserved
+ * --duration-normal token; a prominence change (a card rising/falling
+ * between the shared mm-priority-* levels — e.g. a scheduled flight
+ * approaching its departure) uses --duration-slow for emphasis. Both are
+ * read from the token layer in config/custom.css at runtime — there is no
+ * per-module animation constant. Steady ticking (the per-minute countdown
+ * refresh) keeps updateDom(0): in-place text update, no animation.
+ * prefers-reduced-motion always disables motion (contentChangeSpeed
+ * returns 0), backed by a CSS media query in config/custom.css.
+ *
  * Route summary (2.5 decision, reaffirmed by 2.8): the identity line keeps
  * the scannable IATA codes (`AC123 · YUL → YYZ`); originName/destinationName
  * stay in the shape for future detail views, not the strip card.
@@ -82,7 +94,14 @@ Module.register("MMM-FlightStatus", {
 		// departure countdown (2.8). The node helper reads the same option
 		// for its travel-mode refresh cadence (2.7); default 60 min.
 		imminentWindow: 60,
-		animationSpeed: 1000
+		// Roadmap 3.5: the content-change cross-fade duration is
+		// token-driven — read from the reserved --duration-* tokens in
+		// config/custom.css at runtime (design-tokens.md §7), so there is
+		// NO per-module animation constant. `null` = resolve from the token
+		// layer; a numeric value is a deliberate static opt-in (config.js);
+		// 0 = no animation. prefers-reduced-motion always disables motion
+		// regardless of this value (contentChangeSpeed returns 0).
+		animationSpeed: null
 	},
 
 	flightData: null,
@@ -95,6 +114,11 @@ Module.register("MMM-FlightStatus", {
 	// (imminent countdown / enroute remaining time).
 	_dynamic: false,
 	_minuteTimer: null,
+	// 3.5 prominence bookkeeping: the previous render's per-flight prominence
+	// levels (id -> mm-priority level from stateParts), used to detect a
+	// prominence change (slow emphasized cross-fade) vs a plain content
+	// refresh (fast cross-fade). null until the first FLIGHT_DATA arrives.
+	_preProminence: null,
 
 	start () {
 		Log.info(`Starting module: ${this.name}`);
@@ -131,19 +155,29 @@ Module.register("MMM-FlightStatus", {
 
 	socketNotificationReceived (notification, payload) {
 		if (notification === "FLIGHT_DATA") {
+			// Roadmap 3.5: detect a prominence change against the previous
+			// render BEFORE overwriting flightData — a card rising/falling
+			// between the shared mm-priority-* levels (e.g. a scheduled
+			// flight entering the imminent departure window) gets the slow
+			// emphasized cross-fade; a plain content refresh gets the fast
+			// standard one (contentChangeSpeed).
+			const prominenceChanged = this._prominenceChanged(payload.flights || []);
 			this.flightData = payload.flights || [];
+			this._preProminence = this._captureProminence(this.flightData);
 			// Roadmap 2.7/2.8: consume the payload's `stale` flag only — the
 			// helper owns age detection (staleAfterMinutes). Fresh fetches
 			// and mock mode always carry stale: false.
 			this.stale = payload.stale === true;
 			this.error = null;
-			this.updateDom(this.config.animationSpeed);
+			this.updateDom(this.contentChangeSpeed(prominenceChanged));
 		} else if (notification === "FLIGHT_ERROR") {
 			// Keep any last-good data on screen; only switch to an error state
 			// if we have nothing to show yet.
 			this.error = payload.error || "Flight status unavailable";
 			if (!this.flightData) {
-				this.updateDom(this.config.animationSpeed);
+				// Content change to the error/unavailable state — fast
+				// standard cross-fade (3.5).
+				this.updateDom(this.contentChangeSpeed(false));
 			}
 		}
 	},
@@ -251,6 +285,106 @@ Module.register("MMM-FlightStatus", {
 	 */
 	refreshDynamicSegments () {
 		if (this._dynamic) this.updateDom(0);
+	},
+
+	/* ---- 3.5 motion helpers (token-driven updateDom speed) ---- */
+
+	/**
+	 * Content-change cross-fade duration (ms) for updateDom, token-driven.
+	 * Roadmap 3.5: a content change (new FLIGHT_DATA, error-with-no-data)
+	 * cross-fades at the reserved --duration-normal token; a prominence
+	 * change (a card rising/falling between the shared mm-priority-* levels)
+	 * uses --duration-slow for emphasis. Both are read from the token layer
+	 * in config/custom.css at runtime (design-tokens.md §7) — no per-module
+	 * animation constant. prefers-reduced-motion always wins (returns 0: no
+	 * motion); an explicit numeric config animationSpeed is a deliberate
+	 * static opt-in (config.js) honored when motion is allowed.
+	 *
+	 * @param {boolean} [prominenceChanged] true when a flight's prominence
+	 *   level changed since the previous render (see _prominenceChanged).
+	 * @returns {number} animation duration in ms (0 = in-place update, no
+	 *   animation — also the steady-ticking path).
+	 */
+	contentChangeSpeed (prominenceChanged) {
+		if (this._prefersReducedMotion()) return 0;
+		const explicit = this.config ? this.config.animationSpeed : undefined;
+		if (typeof explicit === "number" && Number.isFinite(explicit)) return explicit;
+		const token = this._tokenDuration(prominenceChanged ? "--duration-slow" : "--duration-normal");
+		return token ?? 0;
+	},
+
+	/**
+	 * Does the user prefer reduced motion? The JS gate for updateDom — the
+	 * CSS media query in config/custom.css is the defense-in-depth layer.
+	 * Never throws (returns false when the API is unavailable).
+	 */
+	_prefersReducedMotion () {
+		try {
+			return typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+				!!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		} catch (error) {
+			return false;
+		}
+	},
+
+	/**
+	 * Resolve a --duration-* token from the rendered token layer
+	 * (config/custom.css) to milliseconds. Returns null when the token is
+	 * unavailable (no DOM / not resolved) — callers fall back to 0.
+	 */
+	_tokenDuration (name) {
+		try {
+			if (typeof getComputedStyle !== "function") return null;
+			const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+			const ms = parseFloat(value);
+			return Number.isFinite(ms) ? ms : null;
+		} catch (error) {
+			return null;
+		}
+	},
+
+	/**
+	 * The prominence level of a flight's rendered state line — derived from
+	 * the actual stateParts() classes so it can never drift from what is
+	 * displayed: "urgent" (cancelled, mm-priority-urgent), "important"
+	 * (boarding / enroute / delayed / imminent-scheduled countdown,
+	 * mm-priority-important), or "none" (calm states carry no class).
+	 */
+	prominenceLevel (flight) {
+		let level = "none";
+		for (const part of this.stateParts(flight)) {
+			const match = (part.cls || "").match(/mm-priority-(urgent|important)/);
+			if (match) {
+				if (match[1] === "urgent") return "urgent";
+				level = "important";
+			}
+		}
+		return level;
+	},
+
+	/** Map flight id -> prominenceLevel for a flight list (3.5). */
+	_captureProminence (flights) {
+		const map = new Map();
+		(flights || []).forEach((flight) => {
+			if (flight && flight.id) map.set(String(flight.id), this.prominenceLevel(flight));
+		});
+		return map;
+	},
+
+	/**
+	 * Did any tracked flight's prominence level change since the previous
+	 * FLIGHT_DATA render (3.5)? The first payload is never a "prominence
+	 * change" (nothing to compare against — it gets the standard fast
+	 * cross-fade). Level changes are detected per flight id.
+	 */
+	_prominenceChanged (payloadFlights) {
+		const next = this._captureProminence(payloadFlights);
+		if (!this._preProminence) return false;
+		if (next.size !== this._preProminence.size) return true;
+		for (const [id, level] of this._preProminence) {
+			if (next.get(id) !== level) return true;
+		}
+		return false;
 	},
 
 	/**

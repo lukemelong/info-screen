@@ -143,6 +143,47 @@ rules:
   vocabulary, not the intelligence. 3.4 *applies* those levels conditionally
   from module state; a cross-module priority system is still Phase 6.
 
+## Motion / transitions (Phase 3.5)
+
+Durable rules for the dashboard's motion — the first application of the
+reserved animation tokens (`design-tokens.md` §7). Motion exists only to
+make state changes legible; the dashboard never animates for decoration.
+
+- **Token-driven only.** Every duration/easing consumed by motion is a
+  `--duration-*` / `--ease-*` token from `config/custom.css` — never a
+  per-module animation constant. MMM-FlightStatus reads the tokens at
+  runtime (`contentChangeSpeed()`), so a value change is a token-layer
+  change, not a code change.
+- **Treatments (the 3.5 decision):**
+  - *Content change* (new FLIGHT_DATA, error-with-no-data) → fast standard
+    cross-fade at `--duration-normal` (MagicMirror's opacity-only updateDom
+    fade; the timing function is bound to `--ease-standard` by the
+    `.module.MMM-FlightStatus` rule in `config/custom.css`).
+  - *Prominence change* (a card rising/falling between the shared
+    `mm-priority-*` levels, e.g. a scheduled flight entering the imminent
+    departure window) → slow emphasized cross-fade at `--duration-slow`.
+    Detected per flight by comparing the rendered `stateParts()` priority
+    classes across renders (`_prominenceChanged()`); the first payload is
+    never a prominence change.
+  - *Steady ticking* (clock minute, live countdowns) → in-place update with
+    `updateDom(0)`, no animation. The flight module's per-minute
+    `refreshDynamicSegments()` tick already does this.
+- **`prefers-reduced-motion` is always respected.** The module returns 0
+  (no fade) whenever the media query matches — even if a module config sets
+  `animationSpeed` — and `config/custom.css` adds a
+  `@media (prefers-reduced-motion: reduce)` guard disabling module-added
+  transitions/animations.
+- **Opacity + transform only.** The updateDom fade is opacity-only; never
+  animate layout properties (width/height/top/margin) for state changes.
+- **No idle/looping animation** and **no jarring refresh**: content fades
+  are quick, and MagicMirror skips the animation when nothing changed.
+- **`animationSpeed` is now a static opt-in.** The flight module's default
+  is `null` (= resolve from the token layer); a numeric `animationSpeed`
+  in `config/config.js` is a deliberate override (0 = never animate).
+- `--ease-emphasized` and `--duration-fast` remain reserved: the current
+  rebuild-based updateDom fade cannot apply a per-update easing, so the
+  emphasized ease is reserved for future in-place class-driven transitions.
+
 ## Conventions for adding a component
 
 1. Add the module in `config/config.js`, not the vendored copy. Use a header, and give it the

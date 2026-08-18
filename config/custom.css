@@ -111,7 +111,17 @@
 	--radius-sm: 4px;
 	--radius-md: 8px;
 
-	/* ---- Animation (reserved for 3.5 — principles in design-tokens.md) */
+	/* ---- Animation (Phase 3.5 — first applied) ------------------------
+	 *
+	 * Principles in docs/ux/design-tokens.md §7. Content changes (new data)
+	 * cross-fade quickly via the module-level updateDom fade, driven by the
+	 * --duration-normal token; prominence changes (3.3/3.4 priority levels)
+	 * use --duration-slow for emphasis; steady ticking (clock minute, live
+	 * countdowns) updates in place with updateDom(0) — no animation;
+	 * prefers-reduced-motion disables motion (JS returns 0 + the media
+	 * query below). MMM-FlightStatus reads the duration tokens at runtime
+	 * (no per-module constants); --ease-standard is consumed by the
+	 * transition-timing-function override in the Motion section below. */
 
 	--duration-fast: 150ms;
 	--duration-normal: 250ms;
@@ -197,4 +207,33 @@
 .mm-priority-urgent {
 	color: var(--color-status-alert);
 	font-weight: var(--font-weight-semibold);
+}
+
+/* --- Motion (Phase 3.5) ------------------------------------------------ */
+
+/* The dashboard's motion is token-driven (--duration-* / --ease-*,
+ * design-tokens.md §7) and serves state-change awareness only — no idle or
+ * looping animation. Content changes (new data) cross-fade via the module's
+ * updateDom fade at --duration-normal; a prominence change (a card
+ * rising/falling between the shared mm-priority-* levels) uses
+ * --duration-slow for emphasis — MMM-FlightStatus reads both at runtime,
+ * so there is no per-module animation constant. This rule binds the fade's
+ * easing to the reserved --ease-standard token: MagicMirror sets an inline
+ * `transition: opacity …` whose timing function would otherwise default to
+ * the browser's `ease`, so the !important override is required to consume
+ * the token. (--ease-emphasized stays reserved for future in-place
+ * class-driven transitions; MM's rebuild-based fade cannot apply it.) */
+.module.MMM-FlightStatus {
+	transition-timing-function: var(--ease-standard) !important;
+}
+
+/* Respect reduced motion: disable the dashboard's module-added transitions
+ * and animations entirely. MMM-FlightStatus additionally checks the media
+ * query in JS and passes updateDom(0) (no fade) so content simply swaps. */
+@media (prefers-reduced-motion: reduce) {
+	.module,
+	.module * {
+		animation: none !important;
+		transition: none !important;
+	}
 }
