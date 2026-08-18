@@ -25,6 +25,10 @@
  *     live duration is visible);
  *   - all 2.6 emphasis/2.5 identity regressions preserved.
  *
+ * 3.4 updates (in place): the imminent countdown and the enroute lead + ETA
+ * now also carry the shared `mm-priority-important` class (state-driven
+ * opt-in to the *important* prominence level — the first real consumer).
+ *
  * Run: node test/flight-client-2.8.test.js  (from the repo root; or `npm test`)
  */
 
@@ -125,7 +129,7 @@ console.log("== stateParts: scheduled (2.8 travel-imminent prominence) ==");
 	// Imminent (within 60 min): bright countdown lead, time + gate dimmed.
 	const imminent = m.stateParts({ status: "scheduled", scheduledDeparture: isoFromNow(45), gate: "A27" });
 	eq(imminent.map((p) => p.text).join(" · "), "Departs in 45m · 08:45 · Gate A27", "imminent scheduled: countdown lead + time + gate");
-	eq(JSON.stringify(imminent.map((p) => p.cls)), '["bright","",""]', "imminent scheduled: countdown bright, time/gate dimmed");
+	eq(JSON.stringify(imminent.map((p) => p.cls)), '["bright mm-priority-important","",""]', "imminent scheduled: countdown bright + important (3.4), time/gate dimmed");
 
 	// No gate: countdown + time only.
 	const imminentNoGate = m.stateParts({ status: "scheduled", scheduledDeparture: isoFromNow(45) });
@@ -165,7 +169,7 @@ console.log("== stateParts: enroute (2.8 remaining time) ==");
 	// Mock AC118: ETA +90 min -> "1h 30m remaining" (feature-doc style).
 	const ac118 = m.stateParts(FLIGHTS.find((f) => f.id === "mock-ac118"));
 	eq(ac118.map((p) => p.text).join(" · "), "In flight · ETA 09:30 · 1h 30m remaining", "enroute: lead + ETA + remaining duration");
-	eq(JSON.stringify(ac118.map((p) => p.cls)), '["bright","bright",""]', "enroute: lead + ETA bright, remaining dimmed");
+	eq(JSON.stringify(ac118.map((p) => p.cls)), '["bright mm-priority-important","bright mm-priority-important",""]', "enroute: lead + ETA bright + important (3.4), remaining dimmed");
 
 	// Under an hour: minutes-only duration.
 	const short = m.stateParts({ status: "enroute", estimatedArrival: isoFromNow(45) });
@@ -174,7 +178,7 @@ console.log("== stateParts: enroute (2.8 remaining time) ==");
 	// ETA in the past: remaining hidden (2.6 line preserved).
 	const pastEta = m.stateParts({ status: "enroute", estimatedArrival: isoFromNow(-10) });
 	eq(pastEta.map((p) => p.text).join(" · "), "In flight · ETA 07:50", "past ETA -> no remaining segment");
-	eq(JSON.stringify(pastEta.map((p) => p.cls)), '["bright","bright"]', "past ETA keeps bright lead + ETA");
+	eq(JSON.stringify(pastEta.map((p) => p.cls)), '["bright mm-priority-important","bright mm-priority-important"]', "past ETA keeps bright + important lead + ETA");
 
 	// No ETA at all: degrades to "In flight".
 	const noEta = m.stateParts({ status: "enroute" });
@@ -361,10 +365,10 @@ console.log("== getDom: full mock set (pinned now) ==");
 	const ac118Card = cards.find((c) => c.className.includes("state-enroute"));
 	eq(stateText(ac118Card), "In flight · ETA 09:30 · 1h 30m remaining", "enroute: lead + ETA + remaining");
 	eq(JSON.stringify(stateSpans(ac118Card)), JSON.stringify([
-		{ text: "In flight", cls: "bright" },
-		{ text: "ETA 09:30", cls: "bright" },
+		{ text: "In flight", cls: "bright mm-priority-important" },
+		{ text: "ETA 09:30", cls: "bright mm-priority-important" },
 		{ text: "1h 30m remaining", cls: "" }
-	]), "enroute: lead + ETA bright, remaining dimmed");
+	]), "enroute: lead + ETA bright + important, remaining dimmed");
 
 	const ac123Card = cards.find((c) => c.className.includes("state-scheduled"));
 	eq(stateText(ac123Card), "Departure 11:00 · Gate B12", "far scheduled unchanged (mock is +180 min)");

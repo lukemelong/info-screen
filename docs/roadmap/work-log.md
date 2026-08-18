@@ -14,22 +14,20 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `3.4` — `Conditional prominence` (Phase 3 — Cohesive Dashboard)
+**Current work item:** `3.5` — `Transitions and state changes` (Phase 3 — Cohesive Dashboard)
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.4:
-allow high-value events to become more prominent when their relevance
-increases (e.g. a flight approaching boarding), using the shared prominence
-contract from 3.3 (`mm-priority-normal/important/urgent` — see the 3.3
-record below). Dependencies are satisfied: 3.1–3.3 all DONE. 3.4 should
-consume the 3.3 classes (likely `mm-priority-important` for the imminent /
-boarding flight states — its first real consumer) and must stay token-driven
-and mechanism-first: no rules engine (Phase 6), no per-module prominence
-CSS. The `--color-status-alert` hue used by 3.3's `urgent` level still
-requires human visual review at `http://localhost:8080` (mock mode shows the
-cancelled AC888 card in amber) before it is treated as final. Do not begin
-3.5 until 3.4 is validated.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.5:
+use subtle motion when information changes in ways that benefit user
+awareness. Dependencies are satisfied: 3.1–3.4 all DONE (3.4 record below).
+The 3.1 token layer already reserves the animation tokens
+(`--duration-fast/normal/slow`, `--ease-standard/emphasized`) and
+`docs/ux/design-tokens.md` §7 carries the animation principles — 3.5 is
+their first application. The `--color-status-alert` hue used by 3.3's
+`urgent` level still requires human visual review at `http://localhost:8080`
+(mock mode shows the cancelled AC888 card in amber) before it is treated as
+final. Do not begin 3.6 until 3.5 is validated.
 
 ## Completed
 
@@ -65,6 +63,7 @@ cancelled AC888 card in amber) before it is treated as final. Do not begin
 - [DONE] `3.1` — Design tokens (completed 2026-08-18; shared token surface in `docs/ux/design-tokens.md` + the `:root` token layer in `config/custom.css`, zero visual change — see the 3.1 record below).
 - [DONE] `3.2` — Layout redesign (completed 2026-08-18; information-hierarchy layout — time top-left + temperature top-right as the Tier 1 anchors, calendar under time, forecast under temperature — with the 1.6 Q2 observation applied as token value changes only: `--font-size` 26→24px, `--size-clock-time` 4.5→3.5rem, `--gap-band-top` normalized to `var(--space-5)`; see the 3.2 record below).
 - [DONE] `3.3` — Priority states (completed 2026-08-18; shared normal/important/urgent prominence contract — `mm-priority-*` classes in `config/custom.css` — with `--color-status-alert` first applied as the `urgent` level on cancelled flights, the reference consumer; see the 3.3 record below).
+- [DONE] `3.4` — Conditional prominence (completed 2026-08-18; the flight module's attention states — boarding / enroute / delayed / imminent-scheduled countdown — now carry the shared `mm-priority-important` class state-driven, the first real consumer of the *important* level; no rules engine / Phase 6, no per-module prominence CSS, zero visual change by design; see the 3.4 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -1890,22 +1889,120 @@ touched.
   as final (design-tokens.md §6). If rejected, change the value only in
   `config/custom.css` + the §6 table.
 
+## Conditional prominence — 3.4 record (2026-08-18)
+
+### Outcome
+
+Roadmap 3.4 applied the 3.3 prominence mechanism **conditionally**: the
+flight module's attention states — `boarding`, `enroute`, `delayed`, and a
+`scheduled` flight departing within `imminentWindow` — now carry the shared
+`mm-priority-important` class on their bright state segments, **state-driven**
+(the same `scheduled` state stays calm beyond `imminentWindow` and rises to
+important as departure nears — the roadmap example: a flight approaching
+boarding). This makes MMM-FlightStatus the first **real** consumer of the
+*important* level (3.3's contract explicitly reserved it for this). No rules
+engine, no Phase 6 context computation, and none of the 1.6 backlog
+candidates were touched.
+
+### Decision — which states gain conditional prominence, and at which level
+
+- **Level:** `mm-priority-important` ("worth a glance") — attention states
+  are actionable soon but not yet action-now; only `cancelled` stays
+  *urgent* (3.3, unchanged). No state was promoted to urgent in 3.4.
+- **State mapping (state-driven opt-in in `stateParts()`, like 3.3's
+  cancelled → urgent — no `config/config.js` change):**
+  - `scheduled` inside `imminentWindow` → the **countdown lead**
+    (`Departs in 45m`) carries `mm-priority-important`. This is the
+    genuinely *conditional* rise: far-future `scheduled` stays calm.
+  - `boarding` → state word carries `mm-priority-important`.
+  - `enroute` → `In flight` **and** the ETA carry `mm-priority-important`
+    (the ETA is part of the attention emphasis per 2.6).
+  - `delayed` → magnitude carries `mm-priority-important`.
+  - `cancelled` → `mm-priority-urgent` (unchanged from 3.3).
+  - Calm states (`departed`, `landed`, far-future `scheduled`, `unknown`)
+    carry no priority class.
+- **Supporting detail** (gate, new departure, wall-clock time, remaining
+  time, late/early) stays dimmed — no class; "one emphasis level per line"
+  rule intact.
+- **Visual effect: none by design.** The treated segments already rendered
+  `--color-status-attention` + semibold via MM's `.bright` + the module's
+  `.bright` rule. 3.4 routes that treatment **through the shared contract**
+  (its first real consumer), so future modules (calendar, commute) have a
+  demonstrated pattern; `.bright` is retained solely for the uppercase text
+  convention. The 2.6/2.8 look is unchanged and remains human-reviewed.
+
+### Files changed
+
+- `modules/MMM-FlightStatus/MMM-FlightStatus.js` — `stateParts()`:
+  boarding / enroute ("In flight" + ETA) / delayed / imminent-scheduled
+  countdown segments now `"bright mm-priority-important"` (opt-in only; no
+  new values); header + `stateParts` doc comments updated for 3.4.
+- `test/flight-client-2.6.test.js`, `test/flight-client-2.8.test.js` —
+  in-place updates (same assertion counts, 530 total): attention-segment
+  expected classes `"bright"` → `"bright mm-priority-important"`; labels +
+  header comments note the 3.4 consumer. `flight-client-2.5.test.js` and
+  `flight-integration-2.9.test.js` needed no changes (class-list-aware
+  helpers only).
+- `modules/MMM-FlightStatus/MMM-FlightStatus.css` — comment-only update
+  (the `.bright` rule is unchanged; 3.4 note added).
+- `config/custom.css` — comment-only update in the "Priority states (Phase
+  3.3)" section (important level: first real consumer 3.4). No token value
+  changes.
+- `docs/ux/design-tokens.md` — §4: emphasis-level bullet + prominence
+  contract notes updated (3.3 reference consumer → 3.3/3.4 reference
+  consumers; 3.4 = important's first real consumer, state-driven).
+- `docs/ux/design-rules.md` — "Flight status emphasis" paragraph + section
+  retitled "Prominence / priority states (Phase 3.3 → 3.4)"; reference
+  consumer + no-rules-engine bullets updated (3.4 applies the levels
+  conditionally from module state; cross-module priority stays Phase 6).
+- `docs/roadmap/work-log.md` — this record; Current Work Item → 3.5.
+
+### Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** (2.6/2.8 updated in
+  place for the 3.4 class contract; 2.5/2.9 unchanged and green) ✓
+- `node --check` on `MMM-FlightStatus.js` + the two edited test files ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** (`FLIGHT_STATUS_MOCK=1`) / **provider** (`AEROAPI_KEY=dummy`) ✓
+- Module→region map verified programmatically in all three environments
+  (dev = clock `top_left`, weather ×2 `top_right`, updatenotification
+  `bottom_left`; mock = + flights `bottom_bar`; prod = + calendar
+  `top_left`, commute + flights `bottom_bar`). No module in `top_bar`, no
+  stray/empty regions ✓
+- Full server run **mock** (`FLIGHT_STATUS_MOCK=1`, calendar/commute
+  unset): HTTP 200 (2956 bytes); round-trips via `test/roundtrip-probe.js`
+  (source `mock`, 8 flights, all states incl. cancelled) and
+  `test/roundtrip-probe-2.7.js` (replay + refetch, `stale: false` both);
+  served `/config/custom.css` carries the three `mm-priority-*` rules +
+  `--color-status-alert: #ffb454`; served module CSS still carries the
+  `.bright` rule ✓
+- Full server run **provider** (real `.env` key): HTTP 200; all helpers
+  loaded (weather, calendar, MMM-Commute, MMM-FlightStatus,
+  updatenotification); round-trip source `aeroapi`: **AC123 scheduled /
+  Air Canada / YYZ→YVR** (live provider data) and **WS654 → unknown**
+  (per-ident degrade — the expected WARN only) ✓
+- Server stopped after each validation run; port 8080 free; no stale
+  `serveronly` processes ✓
+- **Visual rendering NOT agent-verified** — 3.4 is a mechanism change with
+  **zero intended visual change** (same color/weight as before via the
+  shared class); the 2.6/2.8 look was already human-reviewed. Still pending
+  human review: the 3.3 `--color-status-alert` hue on the cancelled AC888
+  card in mock mode (see the 3.3 record).
+
 ### For the next agent session
 
-1. The current work item is **3.4 — `Conditional prominence` (Phase 3 —
-   Cohesive Dashboard)**, status TODO. Read this record, the 3.1/3.2
-   records, `docs/ux/design-tokens.md` (§4 prominence contract),
-   `docs/ux/design-rules.md` ("Prominence / priority states"),
-   `docs/ux/information-hierarchy.md`, and `docs/roadmap/execution-roadmap.md`
-   item 3.4 before starting.
-2. 3.4 should *apply* the 3.3 mechanism conditionally — the natural first
-   consumer of `mm-priority-important` is the flight module's imminent /
-   boarding states when relevance increases (the roadmap example: a flight
-   approaching boarding). Consume the shared classes; do not add
-   per-module prominence CSS.
-3. `--color-status-alert` hue is still pending human review (see above) —
-   do not treat #ffb454 as final until the user has seen the cancelled card
-   in mock mode.
+1. The current work item is **3.5 — `Transitions and state changes` (Phase 3 —
+   Cohesive Dashboard)**, status TODO. Read this record, the 3.1–3.4
+   records, `docs/ux/design-tokens.md` (§7 animation principles + the
+   reserved `--duration-*` / `--ease-*` tokens), `docs/ux/design-rules.md`,
+   and `docs/roadmap/execution-roadmap.md` item 3.5 before starting.
+2. 3.5 is the first application of the reserved animation tokens — subtle
+   motion when information changes in ways that benefit awareness (content
+   change = fast cross-fade; prominence change = slow emphasized; respect
+   `prefers-reduced-motion`; no idle/looping animation).
+3. `--color-status-alert` hue is still pending human review — do not treat
+   #ffb454 as final until the user has seen the cancelled card in mock mode.
 4. `npm test` must stay green (6 suites / 530 assertions); keep every value
    token-driven; no screenshots (AGENTS.md principle 12); one numbered item
-   per session — do not begin 3.5.
+   per session — do not begin 3.6.

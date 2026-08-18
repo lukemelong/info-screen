@@ -53,7 +53,15 @@
  * the state reads at a glance from the kitchen (IN FLIGHT, DELAYED 47 MIN,
  * BOARDING, CANCELLED — the feature-doc emphasis). Weight/case are text
  * signals, not new sizes/colors/gaps; the color stays on the shared
- * --color-text-bright variable via MM's global .bright class. Calm states
+ * --color-text-bright variable via MM's global .bright class.
+ *
+ * Roadmap 3.4: the attention state words (boarding / enroute / delayed /
+ * imminent-scheduled countdown) also carry the shared mm-priority-important
+ * class from config/custom.css (loaded after module styles) — the first
+ * real consumer of the *important* prominence level, applied state-driven
+ * and conditionally (a far-future scheduled flight stays calm). The shared
+ * class supplies color + weight; this rule only keeps the uppercase text
+ * convention. No new sizes/colors/gaps were introduced here. Calm states
  * (scheduled/departed/landed, unavailable) remain dimmed sentence case. */
 .MMM-FlightStatus .mmm-flightstatus-state .bright {
 	font-weight: var(--font-weight-semibold);

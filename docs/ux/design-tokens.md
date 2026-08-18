@@ -153,7 +153,7 @@ Emphasis levels (the status semantics, §6):
 - `attention` — `--color-status-attention` + `--font-weight-semibold` +
   uppercase. For state words that must catch a glance (boarding, enroute,
   delayed, imminent departure). This is the *important* prominence level
-  (3.3).
+  (3.3); first *real* consumer of the shared class is 3.4 (below).
 - `alert` — `--color-status-alert`; **first applied in 3.3** as the *urgent*
   prominence level (`mm-priority-urgent`); hue `#ffb454` pending human
   visual review (3.6 alert overlay remains a later use).
@@ -182,9 +182,16 @@ Notes:
 - A priority class wins on color when the element also carries MM's
   `.bright`/`.dimmed` because `config/custom.css` loads after all module
   styles (MagicMirror loader.js).
-- Reference consumer (3.3): MMM-FlightStatus `cancelled` → urgent; its
-  boarding / enroute / delayed / imminent states already render the
-  *important* treatment via `.bright` + semibold + uppercase.
+- Reference consumers:
+  - **3.3** — MMM-FlightStatus `cancelled` → `mm-priority-urgent`.
+  - **3.4 (conditional prominence)** — the *important* level's first real
+    consumer: MMM-FlightStatus attention states (`boarding` / `enroute` /
+    `delayed` / a `scheduled` flight inside `imminentWindow`) carry
+    `mm-priority-important` on their bright state segments, applied
+    **state-driven**: a far-future `scheduled` flight stays calm, then
+    rises to important as its departure nears (the roadmap example: a
+    flight approaching boarding). `.bright` is retained for the uppercase
+    text convention; the shared class supplies color + weight.
 - This is a mechanism, not a rules engine — what *triggers* a level stays
   the module's own state logic (the context/priority computation is Phase 6).
 

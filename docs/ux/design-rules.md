@@ -61,7 +61,7 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
   `--color-background`, plus `--color-status-calm/attention/alert` (`design-tokens.md` §1/§6).
   Lower prominence = dimmer color (MM's `.dimmed` class maps to `--color-text-dimmed`).
   This is the severity/emphasis lever for a glance-first display.
-- **Flight status emphasis (2.6 → 2.8, extended by 3.3, durable):** the flight
+- **Flight status emphasis (2.6 → 2.8, extended by 3.3, 3.4, durable):** the flight
   module's *attention* states — `boarding`, `enroute`, `delayed`, and (2.8) a
   `scheduled` flight departing within `imminentWindow` (default 60 min) — lead
   their state line with MM's `.bright`, and the module renders those attention
@@ -73,8 +73,12 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
   shared `mm-priority-urgent` class (`CANCELLED` renders in
   `--color-status-alert`, semibold, uppercase — `.bright` retained for the
   case rule; the alert hue is pending human visual review, see
-  `design-tokens.md` §6). The enroute ETA, the delayed magnitude, and the
-  imminent departure countdown are part of the bright emphasis; supporting
+  `design-tokens.md` §6). **3.4 (conditional prominence):** the attention
+  state words now also carry the shared `mm-priority-important` class
+  (state-driven, so a far-future `scheduled` flight stays calm and rises as
+  its departure nears — the first real consumer of the *important* level).
+  The enroute ETA, the delayed magnitude, and the imminent departure
+  countdown are part of the bright emphasis; supporting
   detail (gate, new departure, wall-clock time, remaining-time duration,
   landed late/early) stays dimmed. *Calm* states — far-future `scheduled`
   (upcoming), `departed`, `landed` — and the `unknown`/unavailable fallback
@@ -103,7 +107,7 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
   band shows a `border-top` divider (`--border-rule`) **only when the band has content** (via
   `.region.bottom.bar:has(.module)`).
 
-## Prominence / priority states (Phase 3.3)
+## Prominence / priority states (Phase 3.3 → 3.4)
 
 The shared mechanism for information prominence — a common
 `normal` / `important` / `urgent` contract any module can opt into. Durable
@@ -126,15 +130,18 @@ rules:
 - **Cascade:** a priority class wins on color when the element also carries
   MM's `.bright`/`.dimmed` because `config/custom.css` loads after all
   module styles (MagicMirror loader.js guarantee).
-- **Reference consumer (3.3):** MMM-FlightStatus — `cancelled` is the
-  *urgent* state (`mm-priority-urgent`); its boarding / enroute / delayed /
-  imminent states already render the *important* treatment via `.bright` +
-  semibold + uppercase. The static config (`config/config.js`) did not need
-  an opt-in: the flight module's prominence is state-driven.
+- **Reference consumers:** MMM-FlightStatus is the reference consumer.
+  **3.3:** `cancelled` is the *urgent* state (`mm-priority-urgent`).
+  **3.4 (conditional prominence):** the *important* level's first real
+  consumer — the attention state words (`boarding` / `enroute` / `delayed`
+  / imminent-scheduled countdown) carry `mm-priority-important`,
+  state-driven: a far-future `scheduled` flight stays calm, then rises as
+  its departure nears. The static config (`config/config.js`) needs no
+  opt-in: the flight module's prominence is state-driven.
 - **No rules engine:** what *triggers* a level is the module's own state
   logic. Context/priority computation is Phase 6 — 3.3 provides the common
-  vocabulary, not the intelligence. Conditional *application* of these
-  levels is roadmap 3.4.
+  vocabulary, not the intelligence. 3.4 *applies* those levels conditionally
+  from module state; a cross-module priority system is still Phase 6.
 
 ## Conventions for adding a component
 

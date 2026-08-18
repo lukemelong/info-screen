@@ -32,9 +32,16 @@
  *     `mm-priority-urgent` class (the common prominence contract in
  *     config/custom.css) — the state word renders in --color-status-alert
  *     (the reserved alert hue, first applied here; human review pending).
- *     Cancelled is the reference *urgent* consumer; boarding/enroute/
- *     delayed/imminent remain the *important* treatment (.bright +
- *     semibold + uppercase).
+ *     Cancelled is the reference *urgent* consumer.
+ *   - Roadmap 3.4 (conditional prominence): the *important* level of the
+ *     shared contract is now consumed by the attention states — boarding,
+ *     enroute, delayed, and a scheduled flight inside `imminentWindow`
+ *     (the roadmap example: a flight approaching boarding) carry the
+ *     shared `mm-priority-important` class on their bright state
+ *     segments, state-driven: a far-future `scheduled` flight stays calm,
+ *     then rises to important as its departure nears. No per-module
+ *     prominence CSS — the shared classes win on color/weight, `.bright`
+ *     is retained for the module's uppercase state-word rule.
  *   - Calm states (scheduled/upcoming, departed, landed) and the
  *     unavailable fallback stay dimmed and sentence case.
  *   - Supporting detail (gate, new departure) stays dimmed.
@@ -260,8 +267,13 @@ Module.register("MMM-FlightStatus", {
 	 * cancelled additionally carries the shared `mm-priority-urgent` class
 	 * (config/custom.css) — the first application of the reserved alert
 	 * hue (--color-status-alert); `.bright` is retained so the uppercase
-	 * state-word rule still applies. Calm states (scheduled, departed,
-	 * landed) and the unavailable fallback stay dimmed.
+	 * state-word rule still applies. Roadmap 3.4: the *important* level of
+	 * the shared contract is applied conditionally, state-driven — boarding /
+	 * enroute / delayed / imminent-scheduled state words carry the shared
+	 * `mm-priority-important` class (the first real consumer of that level),
+	 * so the rise in prominence runs through the common mechanism, never
+	 * per-module prominence CSS. Calm states (scheduled, departed, landed)
+	 * and the unavailable fallback stay dimmed.
 	 *
 	 * Roadmap 2.8 additions (all built from the normalized shape):
 	 * scheduled flights departing within `imminentWindow` lead with a bright
@@ -290,7 +302,12 @@ Module.register("MMM-FlightStatus", {
 					? this.formatDuration(departureMs)
 					: null;
 				if (countdown) {
-					push(`Departs in ${countdown}`, "bright");
+					// Roadmap 3.4: the imminent countdown is the *conditional*
+					// rise of the shared contract — the same `scheduled` state
+					// stays calm beyond imminentWindow and opts into
+					// mm-priority-important the moment departure nears (the
+					// roadmap example: a flight approaching boarding).
+					push(`Departs in ${countdown}`, "bright mm-priority-important");
 					const departure = this.formatTime(flight.scheduledDeparture);
 					if (departure) push(departure);
 				} else {
@@ -301,7 +318,7 @@ Module.register("MMM-FlightStatus", {
 				break;
 			}
 			case "boarding": {
-				push("Boarding", "bright");
+				push("Boarding", "bright mm-priority-important");
 				if (flight.gate) push(`Gate ${flight.gate}`);
 				break;
 			}
@@ -311,12 +328,12 @@ Module.register("MMM-FlightStatus", {
 				break;
 			}
 			case "enroute": {
-				push("In flight", "bright");
+				push("In flight", "bright mm-priority-important");
 				const etaSource = flight.estimatedArrival || flight.scheduledArrival;
 				const eta = this.formatTime(etaSource);
 				// Roadmap 2.6: the ETA is the single most useful number for
 				// an in-air flight — emphasize it alongside the state word.
-				if (eta) push(`ETA ${eta}`, "bright");
+				if (eta) push(`ETA ${eta}`, "bright mm-priority-important");
 				// Roadmap 2.8: dimmed "1h 04m remaining" duration (the
 				// feature-doc target) — hidden when the ETA is past/unknown.
 				const remainingMs = this.msUntil(etaSource, this.nowMs());
@@ -330,7 +347,7 @@ Module.register("MMM-FlightStatus", {
 				const minutes = Number.isFinite(flight.delayMinutes) && flight.delayMinutes > 0
 					? flight.delayMinutes
 					: null;
-				push(minutes ? `Delayed ${minutes} min` : "Delayed", "bright");
+				push(minutes ? `Delayed ${minutes} min` : "Delayed", "bright mm-priority-important");
 				const newDeparture = this.formatTime(flight.estimatedDeparture);
 				if (newDeparture) push(`New departure ${newDeparture}`);
 				break;

@@ -172,8 +172,10 @@
  *
  *   normal    -> standard text + regular weight (explicit baseline/reset)
  *   important -> --color-status-attention (bright) + semibold
- *                ("worth a glance" — the flight module's 2.6 attention
- *                states already render this treatment via .bright)
+ *                ("worth a glance" — first *real* consumer (3.4): the
+ *                flight module's attention states — boarding / enroute /
+ *                delayed / imminent-scheduled countdown — carry this class
+ *                state-driven, so a flight rises as its departure nears)
  *   urgent    -> --color-status-alert + semibold — first application of the
  *                reserved alert hue (design-tokens.md §6; human review
  *                pending). Reference consumer: cancelled flights.

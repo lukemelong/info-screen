@@ -20,6 +20,10 @@
  *     state words — a text signal, not a new color/size);
  *   - per-state missing-field degradation still never breaks layout.
  *
+ * 3.4 updates (in place): the attention state words (boarding / enroute /
+ * delayed) now also carry the shared `mm-priority-important` class — the
+ * first real consumer of the *important* prominence level, state-driven.
+ *
  * Run: node test/flight-client-2.6.test.js  (from the repo root; or `npm test`)
  */
 
@@ -111,21 +115,21 @@ console.log("== stateParts: per-state presentation (2.6) ==");
 	eq(text("mock-ac123"), "Departure 11:00 · Gate B12", "scheduled line");
 	eq(JSON.stringify(cls("mock-ac123")), '["",""]', "scheduled segments inherit the dimmed line (no bright)");
 
-	// boarding: attention lead bright, gate dimmed
+	// boarding: attention lead bright + important (3.4), gate dimmed
 	eq(text("mock-ws654"), "Boarding · Gate C3", "boarding line");
-	eq(JSON.stringify(cls("mock-ws654")), '["bright",""]', "boarding: lead bright, gate dimmed");
+	eq(JSON.stringify(cls("mock-ws654")), '["bright mm-priority-important",""]', "boarding: lead bright + important (3.4), gate dimmed");
 
 	// departed: transitional, calm, dimmed
 	eq(text("mock-ac456"), "Departed 07:35", "departed line");
 	eq(JSON.stringify(cls("mock-ac456")), '[""]', "departed stays dimmed (transitional, not attention)");
 
-	// enroute: attention lead bright AND the ETA bright (feature-doc prominence)
+	// enroute: attention lead bright AND the ETA bright (feature-doc prominence) — both carry the shared important class (3.4)
 	eq(text("mock-ac118"), "In flight · ETA 09:30", "enroute line");
-	eq(JSON.stringify(cls("mock-ac118")), '["bright","bright"]', "enroute: lead + ETA both bright");
+	eq(JSON.stringify(cls("mock-ac118")), '["bright mm-priority-important","bright mm-priority-important"]', "enroute: lead + ETA both bright + important (3.4)");
 
 	// delayed: magnitude in the bright lead, new departure as dimmed detail
 	eq(text("mock-ua712"), "Delayed 47 min · New departure 09:47", "delayed line");
-	eq(JSON.stringify(cls("mock-ua712")), '["bright",""]', "delayed: magnitude bright, new departure dimmed");
+	eq(JSON.stringify(cls("mock-ua712")), '["bright mm-priority-important",""]', "delayed: magnitude bright + important (3.4), new departure dimmed");
 
 	// landed: calm completion, dimmed
 	eq(text("mock-lh447"), "Landed 07:00", "landed line");
@@ -141,11 +145,11 @@ console.log("== stateParts: per-state presentation (2.6) ==");
 }
 
 /* ---- 2.6: emphasis policy summary (which states ever go bright) ---- */
-console.log("== stateParts: emphasis policy (2.2 refined by 2.6, 3.3) ==");
+console.log("== stateParts: emphasis policy (2.2 refined by 2.6, 3.3, 3.4) ==");
 {
 	const m = makeModule();
-	// Class-list aware (3.3): cancelled's state word also carries the shared
-	// mm-priority-urgent class, so "bright" is no longer its only class.
+	// Class-list aware (3.3/3.4): attention state words also carry the
+	// shared mm-priority-* class, so "bright" is no longer their only class.
 	const hasBright = (id) => m.stateParts(FLIGHTS.find((f) => f.id === id)).some((p) => (p.cls || "").split(/\s+/).includes("bright"));
 	okTrue(hasBright("mock-ws654"), "boarding is an attention state");
 	okTrue(hasBright("mock-ac118"), "enroute is an attention state (lead + ETA)");
@@ -202,18 +206,18 @@ console.log("== stateParts: per-state degradation (missing fields never break la
 
 	const boardingNoGate = m.stateParts({ status: "boarding" });
 	eq(boardingNoGate.map((p) => p.text).join(" · "), "Boarding", "boarding without gate -> 'Boarding' only");
-	eq(boardingNoGate[0].cls, "bright", "boarding lead stays bright without gate");
+	eq(boardingNoGate[0].cls, "bright mm-priority-important", "boarding lead stays bright + important (3.4) without gate");
 
 	const departedNoTime = m.stateParts({ status: "departed" });
 	eq(departedNoTime.map((p) => p.text).join(" · "), "Departed", "departed without time -> 'Departed'");
 
 	const enrouteNoEta = m.stateParts({ status: "enroute" });
 	eq(enrouteNoEta.map((p) => p.text).join(" · "), "In flight", "enroute without ETA -> 'In flight' only");
-	eq(enrouteNoEta[0].cls, "bright", "enroute lead stays bright without ETA");
+	eq(enrouteNoEta[0].cls, "bright mm-priority-important", "enroute lead stays bright + important (3.4) without ETA");
 
 	const delayedNoInfo = m.stateParts({ status: "delayed", delayMinutes: null });
 	eq(delayedNoInfo.map((p) => p.text).join(" · "), "Delayed", "delayed without minutes/new departure -> 'Delayed'");
-	eq(delayedNoInfo[0].cls, "bright", "delayed lead stays bright without magnitude");
+	eq(delayedNoInfo[0].cls, "bright mm-priority-important", "delayed lead stays bright + important (3.4) without magnitude");
 
 	const delayedEarly = m.stateParts({ status: "delayed", delayMinutes: -4, estimatedDeparture: "2026-08-17T11:40:00.000Z" });
 	eq(delayedEarly.map((p) => p.text).join(" · "), "Delayed · New departure 07:40", "negative delayMinutes treated as no magnitude (early), new departure still shown");
@@ -262,22 +266,22 @@ console.log("== getDom: full mock set ==");
 	const ac118Card = cards.find((c) => c.className.includes("state-enroute"));
 	eq(stateText(ac118Card), "In flight · ETA 09:30", "enroute state line text");
 	eq(JSON.stringify(stateSpans(ac118Card)), JSON.stringify([
-		{ text: "In flight", cls: "bright" },
-		{ text: "ETA 09:30", cls: "bright" }
-	]), "enroute: both segments render with .bright (ETA prominence)");
+		{ text: "In flight", cls: "bright mm-priority-important" },
+		{ text: "ETA 09:30", cls: "bright mm-priority-important" }
+	]), "enroute: both segments render bright + important (3.4 shared class; ETA prominence)");
 
 	const ua712Card = cards.find((c) => c.className.includes("state-delayed"));
 	eq(stateText(ua712Card), "Delayed 47 min · New departure 09:47", "delayed state line text");
 	eq(JSON.stringify(stateSpans(ua712Card)), JSON.stringify([
-		{ text: "Delayed 47 min", cls: "bright" },
+		{ text: "Delayed 47 min", cls: "bright mm-priority-important" },
 		{ text: "New departure 09:47", cls: "" }
-	]), "delayed: magnitude bright, new departure dimmed");
+	]), "delayed: magnitude bright + important, new departure dimmed");
 
 	const ws654Card = cards.find((c) => c.className.includes("state-boarding"));
 	eq(JSON.stringify(stateSpans(ws654Card)), JSON.stringify([
-		{ text: "Boarding", cls: "bright" },
+		{ text: "Boarding", cls: "bright mm-priority-important" },
 		{ text: "Gate C3", cls: "" }
-	]), "boarding: lead bright, gate dimmed");
+	]), "boarding: lead bright + important, gate dimmed");
 
 	const ac123Card = cards.find((c) => c.className.includes("state-scheduled"));
 	eq(stateText(ac123Card), "Departure 11:00 · Gate B12", "scheduled state line text");
