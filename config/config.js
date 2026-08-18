@@ -89,6 +89,13 @@ if (process.env.ICS_URL) {
 		position: "top_left",
 		config: {
 			maximumEntries: 10,
+			// Roadmap 3.6 (1.6 Q4 observation): no list fade — "If it is
+			// going to take that space, it might as well just show all the
+			// data." The calendar's default `fade: true` / `fadePoint: 0.25`
+			// gradient hid the tail of the list; with the space allocated,
+			// all entries render at full opacity (design-tokens.md §6 note;
+			// mapped to 3.6 by the Q4 observation).
+			fade: false,
 			calendars: [
 				{
 					symbol: "calendar-days",

@@ -3,6 +3,14 @@
  * Renders an at-a-glance commute summary: one line per household member in
  * the form "Name · 22 min to Work". No map, no route detail — the target is
  * a single glanceable ETA line.
+ *
+ * Data states (roadmap 3.6 — same contract as MMM-FlightStatus,
+ * design-rules.md → "Data states"): loading (no payload yet) renders dimmed
+ * "Loading…"; an empty payload renders the calm dimmed empty state ("No
+ * commutes configured"); an error with no data renders dimmed "Commute
+ * unavailable"; an error with last-good data keeps the data on screen; a
+ * per-route failure renders a dimmed "Name · unavailable" row. All fallbacks
+ * render through MM's .dimmed (-> --color-status-calm, design-tokens.md §6).
  */
 
 Module.register("MMM-Commute", {
@@ -65,8 +73,19 @@ Module.register("MMM-Commute", {
 			return wrapper;
 		}
 
-		if (!this.commuteData || this.commuteData.length === 0) {
+		// Roadmap 3.6 — intentional loading vs empty split (same contract as
+		// MMM-FlightStatus, design-rules.md → "Data states"): "Loading…" is
+		// strictly the no-payload-yet state; once COMMUTE_DATA confirms
+		// there are no commutes to show, render the calm dimmed empty state
+		// instead of an eternal "Loading…".
+		if (!this.commuteData) {
 			wrapper.innerHTML = "Loading…";
+			wrapper.className += " dimmed";
+			return wrapper;
+		}
+
+		if (this.commuteData.length === 0) {
+			wrapper.innerHTML = "No commutes configured";
 			wrapper.className += " dimmed";
 			return wrapper;
 		}

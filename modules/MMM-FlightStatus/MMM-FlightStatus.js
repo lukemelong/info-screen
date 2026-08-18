@@ -78,6 +78,16 @@
  * prefers-reduced-motion always disables motion (contentChangeSpeed
  * returns 0), backed by a CSS media query in config/custom.css.
  *
+ * Data states (roadmap 3.6 — intentional, token-consistent): loading (no
+ * payload yet) renders dimmed "Loading…"; a payload confirming nothing to
+ * show renders the calm dimmed empty state ("No flights to track"); an
+ * error with no data renders the dimmed "Flight status unavailable"
+ * fallback; an error with last-good data keeps the data on screen (never
+ * blanks); stale payloads render the dimmed Stale tag; partially populated
+ * flights degrade per segment/per flight and never break the layout. All
+ * of these render through MM's .dimmed (-> --color-status-calm,
+ * design-tokens.md §6) — no per-module status colors.
+ *
  * Route summary (2.5 decision, reaffirmed by 2.8): the identity line keeps
  * the scannable IATA codes (`AC123 · YUL → YYZ`); originName/destinationName
  * stay in the shape for future detail views, not the strip card.
@@ -531,9 +541,22 @@ Module.register("MMM-FlightStatus", {
 			return wrapper;
 		}
 
-		if (!this.flightData || this.flightData.length === 0) {
+		// Roadmap 3.6 — intentional loading vs empty split: "Loading…" is
+		// strictly the no-payload-yet state (no FLIGHT_DATA has arrived).
+		// Once a payload confirms there is nothing to show (e.g. an empty
+		// tracked-flights list), render the calm empty state instead — an
+		// eternal "Loading…" would lie about the module's state. Both use
+		// MM's .dimmed (-> --color-status-calm, design-tokens.md §6), the
+		// same calm treatment as the unavailable fallback.
+		if (!this.flightData) {
 			wrapper.className += " dimmed";
 			wrapper.textContent = "Loading…";
+			return wrapper;
+		}
+
+		if (this.flightData.length === 0) {
+			wrapper.className += " dimmed";
+			wrapper.textContent = "No flights to track";
 			return wrapper;
 		}
 

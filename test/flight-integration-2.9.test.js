@@ -528,11 +528,13 @@ async function moduleSurfaces () {
 		eq(textOf(dom).includes("Flight status unavailable"), false, "module-level fallback only when no data");
 	}
 	{
-		// Empty flights array (e.g. provider returned nothing usable) -> Loading…
+		// Roadmap 3.6: an empty flights array (e.g. no tracked flights
+		// configured) is the intentional *empty* state — distinct from
+		// loading — rendered calm and dimmed, not an eternal "Loading…".
 		const m = makeModule();
 		m.flightData = [];
 		const dom = m.getDom();
-		eq(textOf(dom), "Loading…", "empty payload renders the loading state, not a crash");
+		eq(textOf(dom), "No flights to track", "empty payload renders the intentional 3.6 empty state, not a crash");
 	}
 	{
 		// Stale payload renders the dimmed Stale tag and keeps all cards.

@@ -14,24 +14,28 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `3.6` — `Error/loading/empty states` (Phase 3 — Cohesive Dashboard)
+**Current work item:** `Phase 3 exit review` (Phase 3 — Cohesive Dashboard;
+no 3.7 exists — the roadmap's next step after 3.6 is the Phase 3 exit:
+"the dashboard should feel like a single product rather than unrelated
+modules")
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.6:
-ensure modules have intentional behavior when data is loading, unavailable,
-empty, stale, or partially populated. Dependencies are satisfied: 3.1–3.5
-all DONE (3.5 record below). 3.5 applied the reserved animation tokens —
-the flight module's content-change cross-fade (fast, `--duration-normal`)
-and prominence-change emphasis (`--duration-slow`), `prefers-reduced-motion`
-respected. Known 3.6-relevant backlog: the calendar's `fade: true` /
-`fadePoint: 0.25` removal (1.6 Q4 — flagged "down the road" by the user),
-plus the loading/empty/error-state audit across modules. The
-`--color-status-alert` hue used by 3.3's `urgent` level still requires human
-visual review at `http://localhost:8080` (mock mode shows the cancelled
-AC888 card in amber) before it is treated as final. Do not begin 3.6 until
-the user has reviewed the 3.5 motion at `http://localhost:8080` (mock mode:
-data refresh cross-fades; reduced-motion users see none).
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` — the
+Phase 3 exit review. Dependencies are satisfied: 3.1–3.6 all DONE (3.6
+record below). 3.6 made the module data states intentional: loading vs
+empty are now distinct in MMM-FlightStatus and MMM-Commute, and the
+calendar list fade (1.6 Q4) is removed (`fade: false`). The Phase 3 exit
+review should walk the whole dashboard against the Phase 3 goal/exit
+condition ("visual consistency, information hierarchy, and state changes
+are deliberate across modules; the dashboard feels like a single product")
+and either declare Phase 3 complete or feed residual gaps back as roadmap
+items. Note: the `--color-status-alert` hue used by 3.3's `urgent` level
+and the 3.5 motion STILL require human visual review at
+`http://localhost:8080` (mock mode: the cancelled AC888 card in amber;
+data refresh cross-fades at ~250 ms, prominence rises at ~400 ms,
+reduced-motion users see none) — the exit review is a natural place to
+collect that verdict.
 
 ## Completed
 
@@ -69,6 +73,7 @@ data refresh cross-fades; reduced-motion users see none).
 - [DONE] `3.3` — Priority states (completed 2026-08-18; shared normal/important/urgent prominence contract — `mm-priority-*` classes in `config/custom.css` — with `--color-status-alert` first applied as the `urgent` level on cancelled flights, the reference consumer; see the 3.3 record below).
 - [DONE] `3.4` — Conditional prominence (completed 2026-08-18; the flight module's attention states — boarding / enroute / delayed / imminent-scheduled countdown — now carry the shared `mm-priority-important` class state-driven, the first real consumer of the *important* level; no rules engine / Phase 6, no per-module prominence CSS, zero visual change by design; see the 3.4 record below).
 - [DONE] `3.5` — Transitions and state changes (completed 2026-08-18; first application of the reserved animation tokens — content changes cross-fade at `--duration-normal`, prominence changes at `--duration-slow`, steady ticking stays animation-free, `prefers-reduced-motion` always disables motion; no new token values, no per-module animation constants; see the 3.5 record below).
+- [DONE] `3.6` — Error/loading/empty states (completed 2026-08-18; loading vs empty are now distinct and intentional in MMM-FlightStatus and MMM-Commute, the calendar list fade is removed per 1.6 Q4, and the state conventions are recorded as a durable rule — token-consistent calm fallbacks throughout, no new tokens/colors/sizes; see the 3.6 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -2159,3 +2164,150 @@ animation constants and the previous jarring default
 4. `npm test` must stay green (6 suites / 530 assertions); keep every value
    token-driven; no screenshots (AGENTS.md principle 12); one numbered item
    per session.
+
+## Error/loading/empty states — 3.6 record (2026-08-18)
+
+### Outcome
+
+Roadmap 3.6 made every module's data states — loading, unavailable, empty,
+stale, partially populated — **intentional** and token-consistent, and
+applied the 1.6 Q4 observation the docs assign to 3.6 (the calendar list
+fade removal). The audit below records which states each module has and
+whether each was already intentional. Two gaps were fixed: the flight and
+commute modules conflated *empty* with *loading* (an empty payload rendered
+an eternal "Loading…"), and the calendar faded out the tail of its list
+(Q4). All fallbacks render through MM's `.dimmed` (→ `--color-status-calm`,
+design-tokens.md §6) — no new colors/sizes/gaps/tokens were introduced.
+
+### State audit (which states each module has, and whether intentional)
+
+| Module | State | Trigger | Rendering | Intentional? |
+|---|---|---|---|---|
+| MMM-FlightStatus | loading | no FLIGHT_DATA yet (`flightData === null`) | dimmed `Loading…` | ✓ calm; **was conflated with empty — split in 3.6** |
+| MMM-FlightStatus | empty | FLIGHT_DATA with `flights: []` | **NEW:** dimmed `No flights to track` | ✓ 3.6 (was eternal `Loading…`) |
+| MMM-FlightStatus | unavailable | FLIGHT_ERROR + no data | dimmed `Flight status unavailable` | ✓ (2.2/2.9) |
+| MMM-FlightStatus | error w/ last-good | FLIGHT_ERROR + data on screen | keeps last-good cards, never blanks | ✓ (2.7) |
+| MMM-FlightStatus | stale | payload `stale: true` (helper-owned age) | dimmed `Stale` tag | ✓ (2.8) |
+| MMM-FlightStatus | partial per-flight | provider has no record for an ident | `unknown` flight → "Status unavailable" state line, identity intact | ✓ (2.3/2.4/2.5) |
+| MMM-FlightStatus | partial per-field | missing fields | per-segment degrade ("?", no airline prefix, `Scheduled` fallback) | ✓ (2.5) |
+| MMM-Commute | loading | no COMMUTE_DATA yet | dimmed `Loading…` | ✓ calm; **was conflated with empty — split in 3.6** |
+| MMM-Commute | empty | COMMUTE_DATA with `commutes: []` | **NEW:** dimmed `No commutes configured` | ✓ 3.6 (was eternal `Loading…`) |
+| MMM-Commute | unavailable | COMMUTE_ERROR + no data | dimmed `Commute unavailable` | ✓ (1.4) |
+| MMM-Commute | per-route error | route-level failure (quota/route/provider) | dimmed `Name · unavailable` row | ✓ (1.4) |
+| MMM-Commute | missing duration | no durationSeconds, no error | `Name · — to Work` (em dash) | ~ degenerate/unreachable in practice; recorded, not changed |
+| calendar (framework) | loading / empty / error | framework-owned | dimmed `Loading …` / `No upcoming events.` / error text | ✓ framework-owned, already calm/dimmed |
+| calendar (framework) | **list fade** | `fade: true` / `fadePoint: 0.25` defaults | tail of the list fades out | ✗ **1.6 Q4 — removed in 3.6** (`fade: false` in `config/config.js`) |
+| weather (framework) | loading / error / retry | framework-owned | dimmed `Loading …` template; WEATHER_ERROR logged; HTTPFetcher exponential backoff keeps retrying | ✓ framework-owned (1.2 record) |
+
+### Decision — the 3.6 state contract (durable, in design-rules.md → "Data states")
+
+- **Loading** is strictly the no-payload-yet state (`null`), rendered dimmed
+  `Loading…`. **Empty** is a payload that confirms nothing to show — a
+  distinct calm dimmed sentence-case message ("No flights to track" / "No
+  commutes configured"), never an eternal `Loading…` (which would lie about
+  the state).
+- **Unavailable** (error with no data) stays the dimmed generic
+  `<thing> unavailable`; raw provider error strings stay in the server log,
+  never on the kitchen screen. **Error with last-good data** keeps the data
+  on screen; never blanks.
+- **Stale** stays the dimmed `Stale` tag (calm honesty signal). **Partial**
+  stays per-segment/per-flight degrade that never breaks layout.
+- All module-level fallbacks are **calm** states (`.dimmed` →
+  `--color-status-calm`) — no per-module status colors, no new tokens.
+- Framework modules (weather, calendar) own their loading/empty/error UI;
+  their fallbacks are already dimmed/calm and are acceptable as-is — no
+  framework internals were touched.
+- **Fade (1.6 Q4, confirmed in scope for 3.6 by `design-tokens.md`'s
+  observation map):** the calendar's fade is disabled via `fade: false` in
+  `config/config.js` (a module config change, not a token change — the Q4
+  line in design-tokens.md updated accordingly). Commute has no fade
+  implementation (flex strip shows all rows) — nothing to remove there.
+
+### Files changed
+
+- `modules/MMM-FlightStatus/MMM-FlightStatus.js` — getDom() loading/empty
+  split: `Loading…` only when `flightData` is null; a `length === 0` payload
+  renders the dimmed empty state "No flights to track". Header comment gains
+  the 3.6 data-states paragraph. No render change for the tested paths
+  (loading/error/last-good/partial/stale all unchanged).
+- `modules/MMM-Commute/MMM-Commute.js` — same loading/empty split
+  (`No commutes configured`); header comment updated. No committed tests
+  cover this module (1.4 validated via ad-hoc scripts).
+- `config/config.js` — calendar module config gains `fade: false` (1.6 Q4)
+  with a comment. Module→region map unchanged (verified below).
+- `test/flight-integration-2.9.test.js` — the empty-payload assertion
+  updated **in place** (same suite, same assertion count): `Loading…` →
+  `No flights to track`.
+- `docs/ux/design-tokens.md` — §6 notes gain the 3.6 data-state contract
+  (loading/empty/unavailable are calm states); the Q4 observation map line
+  updated to "APPLIED in 3.6".
+- `docs/ux/design-rules.md` — new durable section "Data states (Phase 3.6)"
+  (the contract table above; fade rule).
+- `docs/roadmap/work-log.md` — this record; Current Work Item → Phase 3
+  exit review.
+
+### Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** (same counts; only
+  the one in-place 2.9 assertion text changed) ✓
+- `node --check` on `MMM-FlightStatus.js`, `MMM-Commute.js`,
+  `config/config.js`, `test/flight-integration-2.9.test.js` ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** (`FLIGHT_STATUS_MOCK=1`) / **provider** (`AEROAPI_KEY=dummy`) ✓
+- Module→region map unchanged from 3.5 (config.js not otherwise touched):
+  dev = alert overlay, clock `top_left`, weather ×2 `top_right`,
+  updatenotification `bottom_left`; mock = + flights `bottom_bar`; prod =
+  + calendar `top_left`, commute + flights `bottom_bar`. Verified via
+  direct config load in all three env conditions AND the served `/config`
+  on the provider run; the calendar carries `fade: false` in both ✓
+- **Stale pre-existing server stopped first:** a `node ./serveronly`
+  (PID 97528, started 14:43, pre-3.6 build) was occupying port 8080 — it
+  served its cached lastData to the first probe (aeroapi replay). Stopped
+  it, then ran clean servers.
+- Full server run **mock** (`FLIGHT_STATUS_MOCK=1`, calendar/commute
+  unset): HTTP 200 (2956 bytes); helpers loaded (weather,
+  updatenotification, MMM-FlightStatus); round-trips via
+  `test/roundtrip-probe.js` (source `mock`, 8 flights, all states incl.
+  cancelled AC888) and `test/roundtrip-probe-2.7.js` (replay + refetch,
+  `stale: false` both); served module JS carries the new empty-state
+  strings (`No flights to track` ×2, `No commutes configured` ×1); served
+  `/config/custom.css` carries the Motion (3.5) markers ✓
+- Full server run **provider** (real `.env` key): HTTP 200; all helpers
+  loaded (weather, updatenotification, calendar, MMM-Commute,
+  MMM-FlightStatus); round-trip source **aeroapi**: **AC123 scheduled /
+  Air Canada / YYZ→YVR** (live provider data) and **WS654 → unknown**
+  (per-ident degrade — the expected WARN only); 2.7 probe source `aeroapi`,
+  `stale: false`, count 2; served `/config` (redirect-followed) shows the
+  prod module map + `calendar fade: false` ✓
+- Server stopped after each validation run; **port 8080 free; no stale
+  `serveronly` processes** ✓
+- **Visual rendering NOT agent-verified** — per AGENTS.md principle 12 the
+  user must review at `http://localhost:8080`: the calendar now shows all
+  entries at full opacity (no fade), and the empty states only appear in a
+  degenerate no-tracked-flights/no-commutes config (not visible in the
+  normal mock/prod runs). Still pending human review from 3.3/3.5: the
+  `--color-status-alert` hue on the cancelled AC888 card and the motion
+  treatment (see the 3.5 record).
+
+### For the next agent session
+
+1. The current work item is **Phase 3 exit review** (no numbered 3.7
+   exists — the roadmap's next step after 3.6 is "Phase 3 exit: the
+   dashboard should feel like a single product rather than unrelated
+   modules"). Read the 3.1–3.6 records, `docs/ux/design-rules.md` (all
+   sections), `docs/ux/design-tokens.md`, `docs/ux/information-hierarchy.md`,
+   and the Phase 3 intro/exit in `docs/roadmap/execution-roadmap.md` before
+   starting.
+2. The exit review is a verification/decision session: walk the rendered
+   dashboard (mock mode: `FLIGHT_STATUS_MOCK=1`; prod mode: `npm start`
+   with the real `.env`) against the Phase 3 goal ("visual consistency,
+   information hierarchy, and state changes are deliberate across modules")
+   and exit condition, collect the still-pending human verdicts (the 3.3
+   `--color-status-alert` hue and the 3.5 motion), and either declare
+   Phase 3 complete or feed residual gaps back as roadmap items. Do not
+   start Phase 4 (it is conditional: only when real duplicated logic or
+   cross-client requirements justify a shared service).
+3. `npm test` must stay green (6 suites / 530 assertions); keep every value
+   token-driven; no screenshots (AGENTS.md principle 12); one work item per
+   session.

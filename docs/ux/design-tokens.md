@@ -232,6 +232,15 @@ Notes:
   shared `mm-priority-urgent` class — alert hue + semibold + uppercase, the
   `.bright` retained for the case rule); calm states stay dimmed sentence
   case; the `Stale` tag is a calm honesty signal (dimmed), never an alarm.
+- **Data states (Phase 3.6):** the module-level fallbacks — loading,
+  empty, and unavailable — are *calm* states and render dimmed sentence
+  case through MM's `.dimmed` (→ `--color-status-calm`), never with a
+  status color of their own. Loading is strictly the no-payload-yet state
+  ("Loading…"); an empty payload ("No flights to track" / "No commutes
+  configured") is distinct from loading; an error with no data ("…unavailable")
+  and an error with last-good data (data kept on screen, never blanked) are
+  distinct too. Stale data renders a dimmed `Stale` tag. The durable rules
+  are in `design-rules.md` → "Data states".
 - Do not invent new status colors per module. Three levels (calm / attention /
   alert) is the convention; expand only with a numbered item.
 - Positive/ok states (e.g. landed on time) use `calm`, not green — a constant
@@ -292,8 +301,11 @@ In brief:
   token change.
 - **Q3 commute traffic delta/causes** → data-source work (later candidates),
   not a token change.
-- **Q4 fade removal** → calendar's `fade: true` / `fadePoint: 0.25` module
-  config (3.6), not a token change.
+- **Q4 fade removal — APPLIED in 3.6** (error/loading/empty states): the
+  calendar's list fade (`fade: true` / `fadePoint: 0.25` module config) is
+  removed via `config/config.js` (`fade: false`) — a module config change,
+  not a token change. The 3.6 empty/loading/unavailable state contract is
+  recorded in `design-rules.md` → "Data states".
 - **Q5 interactions** → Phase 5 (detail views use Tier 4 hierarchy).
 
 **Q2 is applied (3.2); Q3–Q5 remain backlog** (roadmap rule: no speculative

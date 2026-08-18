@@ -184,6 +184,42 @@ make state changes legible; the dashboard never animates for decoration.
   rebuild-based updateDom fade cannot apply a per-update easing, so the
   emphasized ease is reserved for future in-place class-driven transitions.
 
+## Data states (Phase 3.6)
+
+Durable rules for how modules behave when their data is loading, unavailable,
+empty, stale, or partially populated. The 3.6 item makes these states
+**intentional** — every module renders a deliberate state instead of an
+accidental one — and token-consistent: all module-level fallbacks are *calm*
+states (dimmed sentence case via MM's `.dimmed` → `--color-status-calm`,
+`design-tokens.md` §6). No per-module status colors, sizes, or literals.
+
+- **Loading** = no payload has arrived yet (the module is waiting for its
+  first data). Renders dimmed `Loading…`. This is strictly the
+  *no-payload-yet* state.
+- **Empty** = a payload has arrived and confirms there is nothing to show
+  (e.g. an empty tracked-flights / commutes list). Renders a dimmed
+  sentence-case message ("No flights to track" / "No commutes configured") —
+  never an eternal `Loading…`, which would lie about the state.
+- **Unavailable (error with no data)** = the data source failed before any
+  payload existed. Renders dimmed `<thing> unavailable` ("Flight status
+  unavailable" / "Commute unavailable"). Raw provider error strings stay in
+  the server log; the kitchen screen shows the calm generic fallback.
+- **Error with last-good data** = a later failure while data is on screen.
+  Keep the last-good data visible; never blank the module.
+- **Stale** = replayed data older than the server's staleness threshold
+  (the helper owns age detection). Renders a dimmed `Stale` tag — a calm
+  honesty signal, never an alarm.
+- **Partially populated** = some fields/flights are missing or degraded.
+  Degrade per segment/per flight ("?" routes, no airline prefix, `unknown`
+  flights rendering "Status unavailable") and never break the layout.
+- **Framework modules** (weather, calendar) own their loading/empty/error
+  UI inside MagicMirror; their fallbacks are already dimmed/calm and are
+  acceptable as-is. Do not hand-edit framework internals to restyle states.
+- **Fade (1.6 Q4, applied in 3.6):** modules do not fade out the tail of
+  their content. The calendar's `fade`/`fadePoint` gradient is disabled in
+  `config/config.js` (`fade: false`) — with the space allocated, show all
+  the data.
+
 ## Conventions for adding a component
 
 1. Add the module in `config/config.js`, not the vendored copy. Use a header, and give it the
