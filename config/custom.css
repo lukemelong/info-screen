@@ -62,10 +62,10 @@
 	--color-text-bright: #ffffff;
 
 	/* Status semantics (docs/ux/design-tokens.md §6). calm = stable state;
-	 * attention = worth a glance (bright + semibold + uppercase state word);
-	 * alert = reserved for 3.3 priority states / 3.6 alert overlay — not
-	 * applied anywhere yet; exact hue confirmed by human review when first
-	 * used. */
+	 * attention = worth a glance (bright + semibold state word); alert =
+	 * first applied in 3.3 as the `urgent` prominence level (mm-priority-urgent,
+	 * below) — the warm-amber hue #ffb454 must be confirmed by human visual
+	 * review before it is treated as an applied value (design-tokens.md §6). */
 	--color-status-calm: var(--color-text-dimmed);
 	--color-status-attention: var(--color-text-bright);
 	--color-status-alert: #ffb454;
@@ -159,4 +159,40 @@
 .region.bottom.bar:has(.module) {
 	border-top: var(--border-rule);
 	padding-top: var(--gap-band-top);
+}
+
+/* --- Priority states (Phase 3.3) --------------------------------------- */
+
+/* The shared prominence mechanism: a common normal / important / urgent
+ * contract any module can opt into by adding the class to the element whose
+ * prominence should change (docs/ux/design-rules.md → "Prominence / priority
+ * states"; token mapping in docs/ux/design-tokens.md §4). One level per
+ * element. This is a mechanism, not a rules engine — what *triggers* a level
+ * stays the module's own state logic (Phase 6 is the context system).
+ *
+ *   normal    -> standard text + regular weight (explicit baseline/reset)
+ *   important -> --color-status-attention (bright) + semibold
+ *                ("worth a glance" — the flight module's 2.6 attention
+ *                states already render this treatment via .bright)
+ *   urgent    -> --color-status-alert + semibold — first application of the
+ *                reserved alert hue (design-tokens.md §6; human review
+ *                pending). Reference consumer: cancelled flights.
+ *
+ * custom.css loads after all module styles (MagicMirror loader.js), so a
+ * priority class wins on color even when the element also carries MM's
+ * .bright/.dimmed class. Uppercase stays a module text convention
+ * (design-tokens.md §1) — the contract governs color + weight only. */
+.mm-priority-normal {
+	color: var(--color-text);
+	font-weight: var(--font-weight-regular);
+}
+
+.mm-priority-important {
+	color: var(--color-status-attention);
+	font-weight: var(--font-weight-semibold);
+}
+
+.mm-priority-urgent {
+	color: var(--color-status-alert);
+	font-weight: var(--font-weight-semibold);
 }

@@ -44,6 +44,11 @@
 	color: var(--color-text-dimmed);
 }
 
+/* Roadmap 3.3: cancelled also carries the shared mm-priority-urgent class
+ * (config/custom.css, loaded after module styles) — the state word renders
+ * in --color-status-alert while the .bright rule below keeps it semibold +
+ * uppercase. No new sizes/colors/gaps were introduced here. */
+
 /* Roadmap 2.6: attention state words render bright + bold + uppercase so
  * the state reads at a glance from the kitchen (IN FLIGHT, DELAYED 47 MIN,
  * BOARDING, CANCELLED — the feature-doc emphasis). Weight/case are text

@@ -61,23 +61,27 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
   `--color-background`, plus `--color-status-calm/attention/alert` (`design-tokens.md` §1/§6).
   Lower prominence = dimmer color (MM's `.dimmed` class maps to `--color-text-dimmed`).
   This is the severity/emphasis lever for a glance-first display.
-- **Flight status emphasis (2.6 → 2.8, durable):** the flight module's
-  *attention* states — `boarding`, `enroute`, `delayed`, `cancelled`, and
-  (2.8) a `scheduled` flight departing within `imminentWindow` (default
-  60 min) — lead their state line with MM's `.bright`, and the module renders
-  those attention segments **bright + semibold + uppercase** (`IN FLIGHT`,
-  `DELAYED 47 MIN`, `BOARDING`, `CANCELLED`, `DEPARTS IN 45M`) via the
-  module-scoped rule `.MMM-FlightStatus .mmm-flightstatus-state .bright`
-  (weight/case are text signals; the color stays on `--color-status-attention`
-  via `.bright`). The enroute ETA, the delayed magnitude, and the imminent
-  departure countdown are part of the bright emphasis; supporting detail
-  (gate, new departure, wall-clock time, remaining-time duration, landed
-  late/early) stays dimmed. *Calm* states — far-future `scheduled` (upcoming),
-  `departed`, `landed` — and the `unknown`/unavailable fallback stay dimmed
-  sentence case. Uppercase is deliberately reserved for attention segments.
-  A replayed payload marked `stale: true` (helper-owned age detection) renders
-  a dimmed `Stale` tag in the module body (2.8) — a calm honesty signal, not
-  an alarm.
+- **Flight status emphasis (2.6 → 2.8, extended by 3.3, durable):** the flight
+  module's *attention* states — `boarding`, `enroute`, `delayed`, and (2.8) a
+  `scheduled` flight departing within `imminentWindow` (default 60 min) — lead
+  their state line with MM's `.bright`, and the module renders those attention
+  segments **bright + semibold + uppercase** (`IN FLIGHT`, `DELAYED 47 MIN`,
+  `BOARDING`, `DEPARTS IN 45M`) via the module-scoped rule
+  `.MMM-FlightStatus .mmm-flightstatus-state .bright` (weight/case are text
+  signals; the color stays on `--color-status-attention` via `.bright`).
+  **`cancelled` is the *urgent* state (3.3):** its state word carries the
+  shared `mm-priority-urgent` class (`CANCELLED` renders in
+  `--color-status-alert`, semibold, uppercase — `.bright` retained for the
+  case rule; the alert hue is pending human visual review, see
+  `design-tokens.md` §6). The enroute ETA, the delayed magnitude, and the
+  imminent departure countdown are part of the bright emphasis; supporting
+  detail (gate, new departure, wall-clock time, remaining-time duration,
+  landed late/early) stays dimmed. *Calm* states — far-future `scheduled`
+  (upcoming), `departed`, `landed` — and the `unknown`/unavailable fallback
+  stay dimmed sentence case. Uppercase is deliberately reserved for attention
+  segments. A replayed payload marked `stale: true` (helper-owned age
+  detection) renders a dimmed `Stale` tag in the module body (2.8) — a calm
+  honesty signal, not an alarm.
 
 ### Spacing / layout
 
@@ -98,6 +102,39 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
 - The commute strip lays its rows out horizontally (flex row, `.mmm-commute`), and the bottom
   band shows a `border-top` divider (`--border-rule`) **only when the band has content** (via
   `.region.bottom.bar:has(.module)`).
+
+## Prominence / priority states (Phase 3.3)
+
+The shared mechanism for information prominence — a common
+`normal` / `important` / `urgent` contract any module can opt into. Durable
+rules:
+
+- **Classes:** `mm-priority-normal`, `mm-priority-important`,
+  `mm-priority-urgent` — defined once, token-driven, in `config/custom.css`
+  (values in `design-tokens.md` §4). A module opts in by adding the class to
+  the element whose prominence should change; one level per element. This is
+  a **common mechanism, not a per-module system** — never invent a
+  per-module prominence color/weight; use the shared classes.
+- **Treatments:** `normal` = standard text + regular weight (explicit
+  baseline/reset); `important` = `--color-status-attention` + semibold
+  ("worth a glance"); `urgent` = `--color-status-alert` + semibold ("needs
+  action now" — the first application of the reserved alert hue, pending
+  human visual review at `http://localhost:8080`, `design-tokens.md` §6).
+- **Color/weight only.** Uppercase stays a text convention
+  (`design-tokens.md` §1) — a module that wants uppercase state words keeps
+  its own rule (the flight module's `.bright` rule).
+- **Cascade:** a priority class wins on color when the element also carries
+  MM's `.bright`/`.dimmed` because `config/custom.css` loads after all
+  module styles (MagicMirror loader.js guarantee).
+- **Reference consumer (3.3):** MMM-FlightStatus — `cancelled` is the
+  *urgent* state (`mm-priority-urgent`); its boarding / enroute / delayed /
+  imminent states already render the *important* treatment via `.bright` +
+  semibold + uppercase. The static config (`config/config.js`) did not need
+  an opt-in: the flight module's prominence is state-driven.
+- **No rules engine:** what *triggers* a level is the module's own state
+  logic. Context/priority computation is Phase 6 — 3.3 provides the common
+  vocabulary, not the intelligence. Conditional *application* of these
+  levels is roadmap 3.4.
 
 ## Conventions for adding a component
 
@@ -120,6 +157,7 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
 - [ ] Config `npm run config:check` passes.
 - [ ] Module present/absent correctly in both dev (no secrets) and prod environments.
 - [ ] CSS uses the shared tokens (no new arbitrary hex/sizes/gaps) — see `design-tokens.md`.
+- [ ] Prominence uses the shared `mm-priority-*` classes, never a per-module prominence color/weight — see "Prominence / priority states" in this document.
 - [ ] The change is **not** reported DONE on agent verification alone — the rendered look
       requires **human review** at `http://localhost:8080` (agents cannot view/process images;
       see `AGENTS.md` principle 12).

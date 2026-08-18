@@ -133,7 +133,7 @@ Hierarchy is a combination of size + color + weight, mapped to the tiers in
 |---|---|---|---|---|
 | 1 — always visible | time, current temperature | `--size-clock-time` / `--font-size-large` | `--color-text-bright` | 400 |
 | 2 — normally visible | date, calendar, forecast, commute | `--font-size-medium` / `--font-size-small` | `--color-text` (headers `--color-text-dimmed`) | 400 |
-| 3 — conditional/high priority | flights, alerts | `--font-size-xsmall` / `--font-size-small` | calm `--color-text-dimmed` → attention `--color-status-attention` | 400 → 600 |
+| 3 — conditional/high priority | flights, alerts | `--font-size-xsmall` / `--font-size-small` | calm `--color-text-dimmed` → attention `--color-status-attention` → alert `--color-status-alert` (3.3 urgent) | 400 → 600 |
 | 4 — interactive/detail (future) | detail views | Phase 5 work | — | — |
 
 Notes:
@@ -152,11 +152,41 @@ Emphasis levels (the status semantics, §6):
 - `standard` — `--color-text`, regular weight.
 - `attention` — `--color-status-attention` + `--font-weight-semibold` +
   uppercase. For state words that must catch a glance (boarding, enroute,
-  delayed, cancelled, imminent departure).
-- `alert` — `--color-status-alert`; **reserved**, first applied in 3.3/3.6.
+  delayed, imminent departure). This is the *important* prominence level
+  (3.3).
+- `alert` — `--color-status-alert`; **first applied in 3.3** as the *urgent*
+  prominence level (`mm-priority-urgent`); hue `#ffb454` pending human
+  visual review (3.6 alert overlay remains a later use).
 
 Rule: one emphasis level per line of text; a card leads with its attention
 segment on the state line only.
+
+### Prominence contract (Phase 3.3)
+
+The shared mechanism for information prominence — a common
+`normal` / `important` / `urgent` contract any module can opt into by adding
+the class to the element whose prominence should change (one level per
+element). The classes are defined once in `config/custom.css`, token-driven:
+
+| Level | Class | Treatment |
+|---|---|---|
+| normal | `mm-priority-normal` | `--color-text` (standard) + `--font-weight-regular` — explicit baseline / reset for children of a raised container |
+| important | `mm-priority-important` | `--color-status-attention` + `--font-weight-semibold` — "worth a glance" |
+| urgent | `mm-priority-urgent` | `--color-status-alert` + `--font-weight-semibold` — "needs action now"; first application of the reserved alert hue |
+
+Notes:
+
+- The contract governs **color + weight only**; uppercase remains a text
+  convention (§1), so modules that want uppercase state words keep their own
+  rule (the flight module's `.bright` rule).
+- A priority class wins on color when the element also carries MM's
+  `.bright`/`.dimmed` because `config/custom.css` loads after all module
+  styles (MagicMirror loader.js).
+- Reference consumer (3.3): MMM-FlightStatus `cancelled` → urgent; its
+  boarding / enroute / delayed / imminent states already render the
+  *important* treatment via `.bright` + semibold + uppercase.
+- This is a mechanism, not a rules engine — what *triggers* a level stays
+  the module's own state logic (the context/priority computation is Phase 6).
 
 ## 5. Borders / separators
 
@@ -184,15 +214,17 @@ state, freshness, availability).
 | Token | Value | Convention |
 |---|---|---|
 | `--color-status-calm` | `var(--color-text-dimmed)` | Stable/satisfactory states: scheduled (far future), departed, landed, unknown, unavailable, stale tag. Sentence case, regular weight |
-| `--color-status-attention` | `var(--color-text-bright)` | States worth a glance: boarding, enroute, delayed, cancelled, imminent departure. `.bright` + semibold + uppercase on the state word |
-| `--color-status-alert` | `#ffb454` (warm amber) | **Reserved** for 3.3 priority/alert states and the 3.6 alert overlay. Not used anywhere yet; exact hue confirmed by human review when first applied |
+| `--color-status-attention` | `var(--color-text-bright)` | States worth a glance: boarding, enroute, delayed, imminent departure. `.bright` + semibold + uppercase on the state word (the *important* prominence level, 3.3) |
+| `--color-status-alert` | `#ffb454` (warm amber) | **Applied** — first used in 3.3 as the `urgent` prominence level (`mm-priority-urgent`; reference consumer: cancelled flights). The warm-amber hue requires human visual review before it is treated as final: if the review rejects it, change the value here + in `config/custom.css` only (token-driven, one line). Also reserved for the 3.6 alert overlay |
 
 Notes:
 
-- The flight module's per-state mapping (2.6/2.8) is the reference consumer:
-  attention states lead their state line bright + semibold + uppercase; calm
-  states stay dimmed sentence case; the `Stale` tag is a calm honesty signal
-  (dimmed), never an alarm.
+- The flight module's per-state mapping (2.6/2.8, extended by 3.3) is the
+  reference consumer: attention states lead their state line bright +
+  semibold + uppercase; **cancelled** is the *urgent* state (carries the
+  shared `mm-priority-urgent` class — alert hue + semibold + uppercase, the
+  `.bright` retained for the case rule); calm states stay dimmed sentence
+  case; the `Stale` tag is a calm honesty signal (dimmed), never an alarm.
 - Do not invent new status colors per module. Three levels (calm / attention /
   alert) is the convention; expand only with a numbered item.
 - Positive/ok states (e.g. landed on time) use `calm`, not green — a constant

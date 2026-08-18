@@ -147,7 +147,9 @@ console.log("== stateParts: per-status lines (2.2 preserved) ==");
 console.log("== stateParts: emphasis (bright) policy from 2.2 ==");
 {
 	const m = makeModule();
-	const bright = (id) => m.stateParts(FLIGHTS.find((f) => f.id === id)).some((p) => p.cls === "bright");
+	// Class-list aware (3.3): cancelled's state word also carries the shared
+	// mm-priority-urgent class, so "bright" is no longer the only class.
+	const bright = (id) => m.stateParts(FLIGHTS.find((f) => f.id === id)).some((p) => (p.cls || "").split(/\s+/).includes("bright"));
 	okTrue(bright("mock-ws654"), "boarding leads bright");
 	okTrue(bright("mock-ac118"), "enroute leads bright");
 	okTrue(bright("mock-ua712"), "delayed leads bright");

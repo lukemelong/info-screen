@@ -18,8 +18,9 @@
  * departed / enroute / delayed / landed / cancelled / unknown (roadmap 2.4).
  * Provider-specific terminology never reaches this module.
  *
- * State presentation (roadmap 2.6) — intentional per-state emphasis, within
- * the shared palette and type scale (docs/ux/design-rules.md):
+ * State presentation (roadmap 2.6, extended by 3.3) — intentional per-state
+ * emphasis, within the shared palette and type scale
+ * (docs/ux/design-rules.md):
  *
  *   - Attention states (boarding, enroute, delayed, cancelled) lead with
  *     MM's `.bright`; the module CSS renders `.bright` state segments bold
@@ -27,6 +28,13 @@
  *     DELAYED 47 MIN, BOARDING, CANCELLED — matching the feature-doc
  *     examples). Enroute also renders the ETA bright (the single most
  *     useful number for an in-air flight).
+ *   - Roadmap 3.3: cancelled additionally carries the shared
+ *     `mm-priority-urgent` class (the common prominence contract in
+ *     config/custom.css) — the state word renders in --color-status-alert
+ *     (the reserved alert hue, first applied here; human review pending).
+ *     Cancelled is the reference *urgent* consumer; boarding/enroute/
+ *     delayed/imminent remain the *important* treatment (.bright +
+ *     semibold + uppercase).
  *   - Calm states (scheduled/upcoming, departed, landed) and the
  *     unavailable fallback stay dimmed and sentence case.
  *   - Supporting detail (gate, new departure) stays dimmed.
@@ -248,9 +256,12 @@ Module.register("MMM-FlightStatus", {
 	 * `.bright` (boarding, enroute, delayed, cancelled — rendered bold +
 	 * uppercase by MMM-FlightStatus.css); enroute also emphasizes the ETA
 	 * (the feature-doc target: "IN FLIGHT / ETA …"); delayed emphasizes the
-	 * delay magnitude with the new departure as dimmed detail. Calm states
-	 * (scheduled, departed, landed) and the unavailable fallback stay
-	 * dimmed.
+	 * delay magnitude with the new departure as dimmed detail. Roadmap 3.3:
+	 * cancelled additionally carries the shared `mm-priority-urgent` class
+	 * (config/custom.css) — the first application of the reserved alert
+	 * hue (--color-status-alert); `.bright` is retained so the uppercase
+	 * state-word rule still applies. Calm states (scheduled, departed,
+	 * landed) and the unavailable fallback stay dimmed.
 	 *
 	 * Roadmap 2.8 additions (all built from the normalized shape):
 	 * scheduled flights departing within `imminentWindow` lead with a bright
@@ -339,7 +350,15 @@ Module.register("MMM-FlightStatus", {
 				break;
 			}
 			case "cancelled": {
-				push("Cancelled", "bright");
+				// Roadmap 3.3: cancelled is the reference *urgent* consumer of
+				// the shared prominence contract (mm-priority-urgent in
+				// config/custom.css) — the state word renders in
+				// --color-status-alert (the reserved alert hue, first applied
+				// here; exact hue pending human review). `.bright` is retained
+				// so the module's uppercase state-word rule still applies;
+				// custom.css loads after module styles, so the priority class
+				// wins on color.
+				push("Cancelled", "bright mm-priority-urgent");
 				break;
 			}
 			default: {

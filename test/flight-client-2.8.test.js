@@ -287,11 +287,13 @@ console.log("== stateParts: emphasis policy (2.6 regression) ==");
 {
 	const m = makeModule();
 	m._now = NOW_MS;
-	const hasBright = (flight) => m.stateParts(flight).some((p) => p.cls === "bright");
+	// Class-list aware (3.3): cancelled's state word also carries the shared
+	// mm-priority-urgent class, so "bright" is no longer its only class.
+	const hasBright = (flight) => m.stateParts(flight).some((p) => (p.cls || "").split(/\s+/).includes("bright"));
 	okTrue(hasBright(FLIGHTS.find((f) => f.id === "mock-ws654")), "boarding is an attention state");
 	okTrue(hasBright(FLIGHTS.find((f) => f.id === "mock-ac118")), "enroute is an attention state (lead + ETA)");
 	okTrue(hasBright(FLIGHTS.find((f) => f.id === "mock-ua712")), "delayed is an attention state");
-	okTrue(hasBright(FLIGHTS.find((f) => f.id === "mock-ac888")), "cancelled is an attention state");
+	okTrue(hasBright(FLIGHTS.find((f) => f.id === "mock-ac888")), "cancelled is the urgent state (3.3; still carries the bright state word)");
 	okTrue(!hasBright(FLIGHTS.find((f) => f.id === "mock-ac123")), "far scheduled stays calm");
 	okTrue(!hasBright(FLIGHTS.find((f) => f.id === "mock-ac456")), "departed stays calm (transitional)");
 	okTrue(!hasBright(FLIGHTS.find((f) => f.id === "mock-lh447")), "landed stays calm (completed)");

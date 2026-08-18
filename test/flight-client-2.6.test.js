@@ -131,9 +131,9 @@ console.log("== stateParts: per-state presentation (2.6) ==");
 	eq(text("mock-lh447"), "Landed 07:00", "landed line");
 	eq(JSON.stringify(cls("mock-lh447")), '[""]', "landed stays dimmed");
 
-	// cancelled: terminal attention, bright
+	// cancelled: terminal state — bright + the shared urgent class (3.3)
 	eq(text("mock-ac888"), "Cancelled", "cancelled line");
-	eq(JSON.stringify(cls("mock-ac888")), '["bright"]', "cancelled leads bright");
+	eq(JSON.stringify(cls("mock-ac888")), '["bright mm-priority-urgent"]', "cancelled leads bright + urgent (3.3 shared prominence class)");
 
 	// unknown/unavailable: calm fallback, dimmed, understandable
 	eq(text("mock-qf9"), "Status unavailable", "unknown line");
@@ -141,14 +141,16 @@ console.log("== stateParts: per-state presentation (2.6) ==");
 }
 
 /* ---- 2.6: emphasis policy summary (which states ever go bright) ---- */
-console.log("== stateParts: emphasis policy (2.2 refined by 2.6) ==");
+console.log("== stateParts: emphasis policy (2.2 refined by 2.6, 3.3) ==");
 {
 	const m = makeModule();
-	const hasBright = (id) => m.stateParts(FLIGHTS.find((f) => f.id === id)).some((p) => p.cls === "bright");
+	// Class-list aware (3.3): cancelled's state word also carries the shared
+	// mm-priority-urgent class, so "bright" is no longer its only class.
+	const hasBright = (id) => m.stateParts(FLIGHTS.find((f) => f.id === id)).some((p) => (p.cls || "").split(/\s+/).includes("bright"));
 	okTrue(hasBright("mock-ws654"), "boarding is an attention state");
 	okTrue(hasBright("mock-ac118"), "enroute is an attention state (lead + ETA)");
 	okTrue(hasBright("mock-ua712"), "delayed is an attention state");
-	okTrue(hasBright("mock-ac888"), "cancelled is an attention state");
+	okTrue(hasBright("mock-ac888"), "cancelled is the urgent state (3.3; still carries the bright state word)");
 	okTrue(!hasBright("mock-ac123"), "scheduled stays calm (Tier 3 secondary)");
 	okTrue(!hasBright("mock-ac456"), "departed stays calm (transitional)");
 	okTrue(!hasBright("mock-lh447"), "landed stays calm (completed)");
@@ -221,7 +223,7 @@ console.log("== stateParts: per-state degradation (missing fields never break la
 
 	const cancelledBare = m.stateParts({ status: "cancelled" });
 	eq(cancelledBare.map((p) => p.text).join(" · "), "Cancelled", "bare cancelled -> 'Cancelled'");
-	eq(cancelledBare[0].cls, "bright", "cancelled stays bright");
+	eq(cancelledBare[0].cls, "bright mm-priority-urgent", "cancelled stays bright + urgent (3.3 shared class)");
 
 	const unknownBare = m.stateParts({ status: "unknown" });
 	eq(unknownBare.map((p) => p.text).join(" · "), "Status unavailable", "bare unknown -> 'Status unavailable'");
