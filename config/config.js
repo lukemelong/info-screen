@@ -8,11 +8,16 @@
  *   - `process.env.VAR` can also be read directly (e.g. for conditionals).
  * Put real values in `.env` (git-ignored); see `.env.example` for the list.
  *
- * Layout (1.5) follows docs/ux/information-hierarchy.md:
- *   - top_bar  -> clock (time + date) — the Tier 1 anchor.
- *   - top_left -> current weather (Tier 1) + short forecast (Tier 2).
- *   - top_right-> shared calendar (Tier 2).
- *   - bottom_bar -> commute summary (Tier 2, secondary but glanceable).
+ * Layout (3.2) follows docs/ux/information-hierarchy.md (reworked from the
+ * 1.6 Q2 observation — the clock scaled back and moved off-center):
+ *   - top_left -> clock (time + date) — Tier 1 anchor, left-aligned. The
+ *                 centered top_bar anchor is gone (1.6 Q2: shrink + move
+ *                 the clock/date away from the center).
+ *   - top_left -> shared calendar (Tier 2), under the time.
+ *   - top_right-> current weather (Tier 1 — the big temperature) + short
+ *                 forecast (Tier 2). The two Tier 1 anchors (time left /
+ *                 temperature right) balance the top row.
+ *   - bottom_bar -> commute summary (Tier 2) + flight status (Tier 3).
  *
  * The calendar is included only when `ICS_URL` is set, and the commute module
  * only when `GOOGLE_MAPS_API_KEY` is set. This keeps dev mode (no secrets)
@@ -26,22 +31,25 @@ const modules = [
 		module: "alert"
 	},
 
-	// ---- Top anchor: time and date -------------------------------- //
+	// ---- Tier 1 anchor: time and date (top left) ------------------- //
+	// 3.2 (1.6 Q2): the clock is scaled back and moved off-center to the
+	// top-left, balancing the top row against the temperature (top right).
 	{
 		module: "clock",
-		position: "top_bar",
+		position: "top_left",
 		config: {
 			timezone: "America/Toronto",
 			displaySeconds: false
 		}
 	},
 
-	// ---- Left column: weather -------------------------------------- //
+	// ---- Right column: weather ------------------------------------- //
 	// Current conditions (Tier 1). Headerless so the big temperature leads;
-	// the forecast below carries the column's label.
+	// the forecast below carries the column's label. 3.2: the temperature
+	// is the right-side Tier 1 anchor (time balances it on the left).
 	{
 		module: "weather",
-		position: "top_left",
+		position: "top_right",
 		config: {
 			weatherProvider: "openmeteo",
 			type: "current",
@@ -53,7 +61,7 @@ const modules = [
 	// Short forecast (Tier 2).
 	{
 		module: "weather",
-		position: "top_left",
+		position: "top_right",
 		header: "Forecast",
 		config: {
 			weatherProvider: "openmeteo",
@@ -72,12 +80,13 @@ const modules = [
 ];
 
 // Shared household calendar (Tier 2) — included only when a feed URL is
-// configured.
+// configured. 3.2: sits under the time in the left column (the top row is
+// the two Tier 1 anchors; Tier 2 fills the columns below each anchor).
 if (process.env.ICS_URL) {
 	modules.push({
 		module: "calendar",
 		header: "Calendar",
-		position: "top_right",
+		position: "top_left",
 		config: {
 			maximumEntries: 10,
 			calendars: [

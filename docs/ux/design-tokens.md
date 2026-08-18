@@ -41,15 +41,15 @@ presentation, and animation principles.
 
 ### Base and scale
 
-| Token | Value | Size @ 26px base | Role |
+| Token | Value | Size @ 24px base | Role |
 |---|---|---|---|
-| `--font-size` / `--font-size-base` | `26px` | — | MM root (`html { font-size }`); all `rem` sizes scale from this. ~30% above the MM default for the 2–3 m viewing distance. 1.6 Q2 asks to scale back "slightly" → a 3.2 value change |
-| `--font-size-xsmall` | `0.75rem` | 19.5px | Secondary detail: flight state lines, dimmed supporting info |
-| `--font-size-small` | `1rem` | 26px | Standard body: flight identity, calendar entries, commute rows, forecast rows |
-| `--font-size-medium` | `1.5rem` | 39px | Section headers, prominent secondary values |
-| `--font-size-large` | `3.25rem` | 84.5px | Tier 1 values: date, current temperature |
-| `--font-size-xlarge` | `3.75rem` | 97.5px | Reserved for the largest Tier 1 moments |
-| `--size-clock-time` | `4.5rem` | 117px | Component size — the clock time only. Sits beyond the scale (grandfathered from 1.5); re-scaled in 3.2 per 1.6 Q2 |
+| `--font-size` / `--font-size-base` | `24px` | — | MM root (`html { font-size }`); all `rem` sizes scale from this. ~20% above the MM default for the 2–3 m viewing distance. 3.2 applied the 1.6 Q2 scale-back (was 26px) |
+| `--font-size-xsmall` | `0.75rem` | 18px | Secondary detail: flight state lines, dimmed supporting info |
+| `--font-size-small` | `1rem` | 24px | Standard body: flight identity, calendar entries, commute rows, forecast rows |
+| `--font-size-medium` | `1.5rem` | 36px | Section headers, prominent secondary values |
+| `--font-size-large` | `3.25rem` | 78px | Tier 1 values: current temperature |
+| `--font-size-xlarge` | `3.75rem` | 90px | Reserved for the largest Tier 1 moments |
+| `--size-clock-time` | `3.5rem` | 84px | Component size — the clock time only. Sits between the large and xlarge steps; 3.2 shrank it (was 4.5rem / 117px) per 1.6 Q2 |
 
 ### Weights, line heights, letter spacing
 
@@ -104,13 +104,13 @@ presentation, and animation principles.
 | `--gap-modules` | `var(--space-8)` (32px) | Stacked modules within a region |
 | `--gap-region-top` | `var(--space-7)` (28px) | Breathing room below the top bar |
 | `--gap-band-inner` | `3.5rem` | Between items in the bottom band (commute + flight strips). Rem-based so it scales with the base font in 3.2 |
-| `--gap-band-top` | `18px` | Bottom-band internal top padding. Off the 4px rhythm (grandfathered from 1.5); normalize onto the scale in 3.2 |
+| `--gap-band-top` | `var(--space-5)` (20px) | Bottom-band internal top padding. Normalized onto the 4px rhythm in 3.2 (was the off-rhythm 18px) |
 
 ## 3. Sizing
 
-- The base font is the sizing anchor: `--font-size: 26px` (see §1).
+- The base font is the sizing anchor: `--font-size: 24px` (see §1).
 - Size steps = the typography scale (`--font-size-xsmall…xlarge`) plus the
-  component size `--size-clock-time`.
+  component size `--size-clock-time` (now between the large and xlarge steps).
 - Radii are reserved for 3.2 surfaces (nothing currently uses them):
 
 | Token | Value |
@@ -118,10 +118,11 @@ presentation, and animation principles.
 | `--radius-sm` | 4px |
 | `--radius-md` | 8px |
 
-- Rule: prefer a token step over an arbitrary value. When a one-off value is
-  unavoidable (the grandfathered `--size-clock-time`, `--gap-band-inner`,
-  `--gap-band-top`), record it as a named token with a comment and a
-  normalization target (3.2).
+- Rule: prefer a token step over an arbitrary value. The remaining
+  non-scale, non-rhythm values are named tokens with comments —
+  `--gap-band-inner` (rem-based, scales with the base font) — and
+  `--size-clock-time` / `--gap-band-top` were normalized onto the scale /
+  rhythm in 3.2 (see §1/§2).
 
 ## 4. Hierarchy
 
@@ -130,10 +131,20 @@ Hierarchy is a combination of size + color + weight, mapped to the tiers in
 
 | Tier | Content | Size token | Color token | Weight |
 |---|---|---|---|---|
-| 1 — always visible | time, date, current temperature | `--size-clock-time` / `--font-size-large` | `--color-text-bright` | 400 |
-| 2 — normally visible | calendar, forecast, commute | `--font-size-small` / `--font-size-medium` | `--color-text` (headers `--color-text-dimmed`) | 400 |
+| 1 — always visible | time, current temperature | `--size-clock-time` / `--font-size-large` | `--color-text-bright` | 400 |
+| 2 — normally visible | date, calendar, forecast, commute | `--font-size-medium` / `--font-size-small` | `--color-text` (headers `--color-text-dimmed`) | 400 |
 | 3 — conditional/high priority | flights, alerts | `--font-size-xsmall` / `--font-size-small` | calm `--color-text-dimmed` → attention `--color-status-attention` | 400 → 600 |
 | 4 — interactive/detail (future) | detail views | Phase 5 work | — | — |
+
+Notes:
+
+- The **date** is Tier 1 *content* but renders via the clock module's own
+  `.medium` class (its DOM classes are `date normal medium` → the
+  `--font-size-medium` step). It is not set explicitly in `config/custom.css`;
+  3.2's scale-back reaches it through the base font.
+- 3.2 moved the clock off-center (top-left) and made the top row the two
+  Tier 1 anchors — time left, current temperature right
+  (`docs/ux/design-rules.md` → region conventions).
 
 Emphasis levels (the status semantics, §6):
 
@@ -221,8 +232,11 @@ Principles:
 Recorded in full in `docs/roadmap/work-log.md` → "Design tokens — 3.1 record".
 In brief:
 
-- **Q2 scale-back + clock off-center** → value changes to `--font-size`
-  (base), `--size-clock-time`, and the layout in 3.2.
+- **Q2 scale-back + clock off-center — APPLIED in 3.2** (layout redesign):
+  `--font-size` base 26px → **24px**; `--size-clock-time` 4.5rem → **3.5rem**;
+  the clock moved off-center (top-left) via `config/config.js` positions;
+  `--gap-band-top` normalized 18px → **`var(--space-5)` (20px)**. See the
+  3.2 record in the work log.
 - **Q3 calendar segmentation** → new component work (later candidates), not a
   token change.
 - **Q3 commute traffic delta/causes** → data-source work (later candidates),
@@ -231,7 +245,8 @@ In brief:
   config (3.6), not a token change.
 - **Q5 interactions** → Phase 5 (detail views use Tier 4 hierarchy).
 
-**None are applied yet** (roadmap rule: no speculative implementation).
+**Q2 is applied (3.2); Q3–Q5 remain backlog** (roadmap rule: no speculative
+implementation).
 
 ## Relationship to other docs
 

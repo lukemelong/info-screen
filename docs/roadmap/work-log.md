@@ -14,20 +14,18 @@ This file is the persistent handoff/status record for agents.
 
 **Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
 
-**Current work item:** `3.2` — `Layout redesign` (Phase 3 — Cohesive Dashboard)
+**Current work item:** `3.3` — `Priority states` (Phase 3 — Cohesive Dashboard)
 
 **Current status:** TODO
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.2:
-rework the overall screen based on information hierarchy rather than the
-default module arrangement. Item 3.1 (below) is DONE: the design-token
-surface (typography, spacing, sizing, hierarchy, borders/separators, status
-presentation, animation principles) lives in `docs/ux/design-tokens.md` +
-the token layer in `config/custom.css`. The 1.6 observation candidates (scale
-back type, clock off-center, calendar segmentation, fade removal) remain
-backlog until 3.2+ picks them up — 3.1 explicitly flagged the token values
-3.2 will change (`--font-size` base, `--size-clock-time`, `--gap-band-top`
-normalization) and the 1.6→token mapping is in the 3.1 record.
+**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` item 3.3:
+establish a common mechanism for information prominence (`normal` /
+`important` / `urgent`). Dependencies are satisfied: 3.1 (design tokens,
+DONE) and 3.2 (layout redesign, DONE — see the 3.2 record below) both
+landed. 3.3 must stay token-driven (use `--color-status-alert` — reserved
+for this item — with human review of the hue), and must not become a full
+household-intelligence system (that is Phase 6). Do not begin 3.4 until 3.3
+is validated.
 
 ## Completed
 
@@ -60,6 +58,8 @@ normalization) and the 1.6→token mapping is in the 3.1 record.
 - [DONE] `2.7` — Refresh and caching behavior (completed 2026-08-17; state-aware refresh timer 120 min quiescent / 10 min travel, stale marker on replayed data, exponential error backoff 5→60 min keeping lastData — see the 2.7 record below).
 - [DONE] `2.8` — Flight UX (completed 2026-08-17; at-a-glance household-useful content: imminent departure countdown, enroute remaining time, landed late/early detail, dimmed Stale tag fed by the 2.7 payload flag, per-minute tick for live durations — see the 2.8 record below).
 - [DONE] `2.9` — Flight integration testing (completed 2026-08-17; formalized the ad-hoc suites into a committed zero-dependency `test/` suite + `npm test` — 6 suites / 530 assertions incl. a new provider-unavailable / malformed-data / full-state-pipeline integration suite; live mock + provider + bad-key server runs verified; Phase 2 exit met — see the 2.9 record below).
+- [DONE] `3.1` — Design tokens (completed 2026-08-18; shared token surface in `docs/ux/design-tokens.md` + the `:root` token layer in `config/custom.css`, zero visual change — see the 3.1 record below).
+- [DONE] `3.2` — Layout redesign (completed 2026-08-18; information-hierarchy layout — time top-left + temperature top-right as the Tier 1 anchors, calendar under time, forecast under temperature — with the 1.6 Q2 observation applied as token value changes only: `--font-size` 26→24px, `--size-clock-time` 4.5→3.5rem, `--gap-band-top` normalized to `var(--space-5)`; see the 3.2 record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -1671,3 +1671,107 @@ named token.
    suites now assert the token references in `MMM-FlightStatus.css`.
 5. Visual changes require human review at `http://localhost:8080` —
    no screenshots (AGENTS.md principle 12).
+
+## Layout redesign — 3.2 record (2026-08-18)
+
+### Outcome
+
+Reworked the screen from the 1.5 arrangement into an information-hierarchy
+layout (roadmap 3.2), and applied the 1.6 Q2 household observation as
+**token-driven value changes only** — no per-component literals were
+introduced. The screen now reads as two Tier 1 anchors on the top row (time
+top-left, current temperature top-right) with Tier 2 content under each
+(calendar under time, forecast under temperature) and the Tier 2/3 bottom
+band unchanged (commute + flight strips). The centered `top_bar` clock
+anchor is gone. `docs/ux/design-tokens.md` and `docs/ux/design-rules.md`
+were updated to match (CSS wins on disagreement).
+
+### Decisions
+
+- **New region arrangement** (the 3.2 design decision, recorded per the
+  roadmap):
+
+  | Region | Holds | Tier |
+  |---|---|---|
+  | `top_left` | clock (time + date) | Tier 1 anchor, left |
+  | `top_left` | calendar (moved from `top_right`) | Tier 2 |
+  | `top_right` | weather current + forecast (positions unchanged) | Tier 1 anchor (temp) + Tier 2 |
+  | `bottom_bar` | commute + flight status (unchanged) | Tier 2 + Tier 3 |
+  | `top_bar` | empty — no module | — |
+
+  Rationale: top-left is the natural reading start for the time; the
+  temperature balances the top row top-right (the two always-visible
+  anchors); Tier 2 fills the columns below each anchor; conditional modules
+  keep the existing stability rules (bottom-band divider only when the band
+  has content, via `.region.bottom.bar:has(.module)`).
+
+- **1.6 Q2 applied as token value changes** (`config/custom.css` +
+  `config/config.js` positions):
+  - `--font-size` **26px → 24px** — "scale back slightly" (~20% above the
+    MM default, down from ~30%); every rem size scales.
+  - `--size-clock-time` **4.5rem → 3.5rem** (117px → 84px @ new base) —
+    the clock is no longer the dominant centered element; it now sits
+    between the large (3.25rem) and xlarge (3.75rem) scale steps, keeping
+    the time the largest single element while the temperature (large) reads
+    as its equal Tier 1 partner.
+  - Clock position `top_bar` → `top_left`; calendar `top_right` →
+    `top_left` (`config/config.js`).
+  - `--gap-band-top` **18px → `var(--space-5)` (20px)** — normalized onto
+    the 4px rhythm (the 3.1-flagged normalization), applied because the
+    redesign touches the bottom band.
+  - Date: no explicit change — the clock module renders it at its own
+    `.medium` step (36px @ 24px base, was 39px); the Q2 scale-back reaches
+    it through the base font. `design-tokens.md` §4 now records this.
+- **Not implemented** (per the 3.2 hard rules — backlog until 3.6/later):
+  calendar segmentation, commute traffic deltas/causes, fade removal.
+
+### Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** (no test files
+  changed; the 2.6/2.8 CSS-contract assertions still green) ✓
+- `node --check config/config.js` ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** / **provider** ✓
+- Module→region map verified programmatically in all three environments:
+  dev = clock `top_left`, weather ×2 `top_right`, updatenotification
+  `bottom_left` (no calendar/commute/flights; bottom_bar empty → no
+  divider); mock = + flights `bottom_bar`; prod = + calendar `top_left`,
+  commute + flights `bottom_bar`. **No module in `top_bar`, no stray/empty
+  regions** ✓
+- Full server run **mock** (`FLIGHT_STATUS_MOCK=1`): HTTP 200 (2956 bytes);
+  helpers loaded (weather, updatenotification, MMM-FlightStatus — calendar
+  and commute correctly absent); round-trips via `test/roundtrip-probe.js`
+  (FLIGHT_DATA source `mock`, 8 flights, all states) and
+  `test/roundtrip-probe-2.7.js` (replay, stale:false); served
+  `/config/custom.css` contains `--font-size: 24px`,
+  `--size-clock-time: 3.5rem`, `--gap-band-top: var(--space-5)`; served
+  module CSS contains `--font-weight-semibold` ✓
+- Full server run **provider** (real `.env` key): HTTP 200; all helpers
+  loaded (weather, calendar, MMM-Commute, MMM-FlightStatus,
+  updatenotification); round-trip source `aeroapi`: **AC123 scheduled /
+  Air Canada / YYZ→YVR** (live provider data) and **WS654 → unknown**
+  (per-ident degrade — the expected WARN only) ✓
+- Server stopped after each run; port 8080 free; no stale `serveronly`
+  processes ✓
+- **Visual rendering NOT agent-verified** — this item changes the rendered
+  layout, so per AGENTS.md principle 12 the user must review the new screen
+  at `http://localhost:8080` (expect: time top-left, temperature top-right,
+  calendar under the time, forecast under the temperature, smaller type
+  overall, bottom band divider only when commute/flights present).
+
+### For the next agent session
+
+1. The current work item is **3.3 — `Priority states` (Phase 3 — Cohesive
+   Dashboard)**, status TODO. Read this record, the 3.1 record,
+   `docs/ux/design-tokens.md`, `docs/ux/design-rules.md`,
+   `docs/ux/information-hierarchy.md`, and `docs/roadmap/execution-roadmap.md`
+   item 3.3 before starting.
+2. 3.3 must stay token-driven: `--color-status-alert` (#ffb454) is reserved
+   for exactly this item — confirm the hue with human visual review before
+   committing to it as an applied value (design-tokens.md §6).
+3. Do not build a household-intelligence system (Phase 6) — 3.3 is a common
+   mechanism for prominence (`normal` / `important` / `urgent`), not a
+   rules engine.
+4. `npm test` must stay green (6 suites / 530 assertions); keep every value
+   token-driven; no screenshots (AGENTS.md principle 12).

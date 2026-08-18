@@ -4,12 +4,14 @@
  * values consumed by every module (see docs/ux/design-tokens.md — the token
  * reference — and docs/ux/design-rules.md — the durable layout rules).
  *
- * The 1.5 layout (docs/features/phase-1-baseline-dashboard.md) is unchanged:
+ * Phase 3.2 (layout redesign) applies the 1.6 Q2 household observation:
+ * type scaled back slightly, the clock smaller and moved off-center.
  *
- *   - Time/date anchored at the top center (top_bar).
- *   - Current weather + short forecast on the left (top_left).
- *   - Calendar on the right (top_right).
- *   - Commute strip across the bottom (bottom_bar).
+ *   - Time/date anchored top-left (top_left) — the centered top_bar anchor
+ *     is gone. The temperature balances the row top-right.
+ *   - Current weather + short forecast on the right (top_right).
+ *   - Calendar under the time, left column (top_left).
+ *   - Commute strip + flight status across the bottom (bottom_bar).
  *
  * Tuned for a wall-mounted screen viewed from ~2–3 m: larger type, higher
  * contrast, and clear regional separation rather than a dense widget grid.
@@ -25,21 +27,22 @@
 	/* ---- Typography ------------------------------------------------ */
 
 	/* Base type: MagicMirror's rem-based sizes scale from this.
-	 * 26px ≈ 30% larger than the 20px MM default for the 2–3 m viewing
-	 * distance. (1.6 Q2 asks to scale back "slightly" — a 3.2 value change.) */
-	--font-size: 26px;
+	 * 24px ≈ 20% above the 20px MM default for the 2–3 m viewing distance.
+	 * 3.2 (1.6 Q2): scaled back slightly from 26px. */
+	--font-size: 24px;
 	--font-size-base: var(--font-size); /* canonical name for the base */
 
-	/* Type scale (rem, relative to the 26px base). */
-	--font-size-xsmall: 0.75rem;  /* 19.5px — secondary detail (flight state lines) */
-	--font-size-small: 1rem;      /* 26px   — standard body (flight identity, calendar, commute) */
-	--font-size-medium: 1.5rem;   /* 39px   — section headers, prominent secondary values */
-	--font-size-large: 3.25rem;   /* 84.5px — Tier 1 values (date, current temperature) */
-	--font-size-xlarge: 3.75rem;  /* 97.5px — largest Tier 1 moments (reserved) */
+	/* Type scale (rem, relative to the 24px base). */
+	--font-size-xsmall: 0.75rem;  /* 18px  — secondary detail (flight state lines) */
+	--font-size-small: 1rem;      /* 24px  — standard body (flight identity, calendar, commute) */
+	--font-size-medium: 1.5rem;   /* 36px  — section headers, prominent secondary values */
+	--font-size-large: 3.25rem;   /* 78px  — Tier 1 values (current temperature) */
+	--font-size-xlarge: 3.75rem;  /* 90px  — largest Tier 1 moments (reserved) */
 
-	/* Component size — the clock time only. Sits beyond the scale;
-	 * grandfathered from 1.5, re-scaled in 3.2 (1.6 Q2). */
-	--size-clock-time: 4.5rem;    /* 117px */
+	/* Component size — the clock time only. Sits between the large and
+	 * xlarge scale steps; 3.2 (1.6 Q2) shrank it from 4.5rem (117px) and the
+	 * clock moved off-center (top-left). */
+	--size-clock-time: 3.5rem;    /* 84px */
 
 	--font-weight-regular: 400;
 	--font-weight-semibold: 600;  /* attention state words */
@@ -89,13 +92,13 @@
 	--gap-body-bottom: var(--space-10); /* 40px — page gutter */
 	--gap-body-left: var(--space-14);   /* 56px — page gutter */
 	--gap-modules: var(--space-8);      /* 32px — stacked modules in a region */
-	--gap-region-top: var(--space-7);   /* 28px — breathing room below the top bar */
+	--gap-region-top: var(--space-7);   /* 28px — breathing room below the top edge (top-row regions) */
 	/* Bottom-band item spacing (commute + flight strips). Rem-based so it
-	 * scales with the base font when 3.2 re-scales the type. */
+	 * scales with the base font. */
 	--gap-band-inner: 3.5rem;
-	/* Bottom-band internal top padding. Off the 4px rhythm (grandfathered
-	 * from 1.5); normalize onto the scale in 3.2. */
-	--gap-band-top: 18px;
+	/* Bottom-band internal top padding. 3.2: normalized onto the 4px rhythm
+	 * (--space-5 / 20px, previously the off-rhythm 18px). */
+	--gap-band-top: var(--space-5);
 
 	/* ---- Borders / separators ---------------------------------------- */
 
@@ -124,16 +127,17 @@
 	flex-direction: column-reverse;
 }
 
-/* Make the time the single most prominent element on screen. */
+/* The time is the leading Tier 1 element, top-left (3.2 — off-center and
+ * scaled back from 4.5rem); the temperature balances the row top-right. */
 .module.clock .time {
 	font-size: var(--size-clock-time);
 	line-height: var(--line-height-tight);
 	letter-spacing: var(--letter-spacing-tight);
 }
 
-/* --- Middle band: weather (left) and calendar (right) ------------------ */
+/* --- Middle band: weather (right) and calendar (left) ------------------ */
 
-/* Drop the left/right columns below the clock with a little breathing room. */
+/* Give the top-row regions breathing room below the top edge of the screen. */
 .region.top.left,
 .region.top.right {
 	margin-top: var(--gap-region-top);

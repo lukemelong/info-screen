@@ -41,16 +41,19 @@ implemented as CSS custom properties on `:root` in `config/custom.css` (type sca
 spacing rhythm, status colors, border rule, reserved radius/animation tokens). **Use the
 tokens — never introduce a new hex color, font size, or gap constant when a token fits.**
 
-## Current layout summary (as of 1.5; values tokenized in 3.1)
+## Current layout summary (as of 3.2 — layout redesign; values tokenized in 3.1)
 
 ### Type
 
-- Base `--font-size: 26px` (~30% above the MM default) — the full scale is in
+- Base `--font-size: 24px` (~20% above the MM default; scaled back from 26px
+  in 3.2 per the 1.6 Q2 observation) — the full scale is in
   `design-tokens.md` §1. All `rem` sizes scale from the base.
-- **The time is the anchor**: `.module.clock .time` uses `--size-clock-time` (4.5rem)
-  with `--line-height-tight` and `--letter-spacing-tight`. Time renders above the date
-  (`.module.clock .digital` is a column and reversed because the DOM appends date before
-  time).
+- **The time is the leading Tier 1 element, now top-left** (3.2 — off-center
+  and scaled back): `.module.clock .time` uses `--size-clock-time` (3.5rem)
+  with `--line-height-tight` and `--letter-spacing-tight`. Time renders above
+  the date (`.module.clock .digital` is a column and reversed because the DOM
+  appends date before time). The current temperature is the right-side Tier 1
+  anchor; the two balance the top row.
 
 ### Color / status
 
@@ -79,16 +82,19 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
 ### Spacing / layout
 
 - Page gutters, module gap, region breathing room: `--gap-body-*`, `--gap-modules`,
-  `--gap-region-top`; bottom-band item spacing `--gap-band-inner` (`design-tokens.md` §2).
-- Region conventions (from the 1.5 layout):
+  `--gap-region-top`; bottom-band item spacing `--gap-band-inner`, internal top
+  padding `--gap-band-top` (normalized onto the 4px rhythm in 3.2:
+  `var(--space-5)` / 20px) — `design-tokens.md` §2.
+- Region conventions (3.2 layout — top row is the two Tier 1 anchors; Tier 2
+  fills the columns below each anchor; the centered top_bar anchor is gone):
   | Region | Holds |
   |--------|-------|
-  | `top_bar` | Tier 1 anchor (clock). Centered, full width. |
-  | `top_left` | Weather current + forecast (Tier 1–2). Left. |
-  | `top_right` | Calendar (Tier 2). Right. |
+  | `top_left` | Time/date (Tier 1 anchor, left) + calendar (Tier 2, under the time; conditional on `ICS_URL`). Left-aligned. |
+  | `top_right` | Current weather (Tier 1 anchor, right — the big temperature) + forecast (Tier 2). Right-aligned. |
   | `bottom_bar` | Commute strip (Tier 2) + MMM-FlightStatus (Tier 3 conditional, Phase 2). Centered, full width, with a subtle top divider. |
   | `bottom_left` | updatenotification (only when an update exists). |
   | overlay | alert. |
+  | `top_bar` | Empty (no module) — the 1.5 centered clock anchor was removed in 3.2. |
 - The commute strip lays its rows out horizontally (flex row, `.mmm-commute`), and the bottom
   band shows a `border-top` divider (`--border-rule`) **only when the band has content** (via
   `.region.bottom.bar:has(.module)`).
@@ -97,7 +103,7 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
 
 1. Add the module in `config/config.js`, not the vendored copy. Use a header, and give it the
    region that matches its tier:
-   - Tier 1 → `top_bar`/`top_left`, largest and brightest.
+   - Tier 1 → `top_left`/`top_right` (the two top-row anchors), largest and brightest.
    - Tier 2 → `top_left`/`top_right`/`bottom_bar`, medium, dimmer.
 2. Style it in `config/custom.css` using the tokens (base font, palette, spacing rhythm,
    status semantics). Never introduce a new bespoke font size, new hex color, or new gap
