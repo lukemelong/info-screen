@@ -12,30 +12,16 @@ This file is the persistent handoff/status record for agents.
 
 ## Current state
 
-**Current phase:** Phase 3 — Cohesive Dashboard (developing on the macOS workstation; Ubuntu/Pi infrastructure deferred)
+**Current phase:** Phase 3 — Cohesive Dashboard is **COMPLETE** (exit review passed 2026-08-18). Development proceeds on the macOS workstation; Ubuntu/Pi infrastructure deferred.
 
-**Current work item:** `Phase 3 exit review` (Phase 3 — Cohesive Dashboard;
-no 3.7 exists — the roadmap's next step after 3.6 is the Phase 3 exit:
-"the dashboard should feel like a single product rather than unrelated
-modules")
+**Current work item:** **None eligible to start.** Phase 3 (3.1–3.6 + exit review) is DONE. The remaining roadmap items are all deferred or conditional:
+- Phase 0 items **0.4–0.7** are **DEFERRED** pending Ubuntu server / Raspberry Pi setup (dependencies unsatisfied — no hostname/IP/SSH, no Pi hardware configured).
+- **Phase 4** (Home Information Service) is **conditional** — do not start merely because it is next. It requires a demonstrated need (real duplicated logic or cross-client requirements) that does not currently exist.
+- **Phase 5** (Interaction) and **Phase 6** (Household Intelligence) depend on the above (interaction needs the physical display/touch hardware; both benefit from Phase 4's extraction decision). They are not eligible without user redirection.
 
-**Current status:** TODO
+**Current status:** DONE (Phase 3 exit review completed 2026-08-18; see the Phase 3 exit review record below).
 
-**Next recommended work:** Per `docs/roadmap/execution-roadmap.md` — the
-Phase 3 exit review. Dependencies are satisfied: 3.1–3.6 all DONE (3.6
-record below). 3.6 made the module data states intentional: loading vs
-empty are now distinct in MMM-FlightStatus and MMM-Commute, and the
-calendar list fade (1.6 Q4) is removed (`fade: false`). The Phase 3 exit
-review should walk the whole dashboard against the Phase 3 goal/exit
-condition ("visual consistency, information hierarchy, and state changes
-are deliberate across modules; the dashboard feels like a single product")
-and either declare Phase 3 complete or feed residual gaps back as roadmap
-items. Note: the `--color-status-alert` hue used by 3.3's `urgent` level
-and the 3.5 motion STILL require human visual review at
-`http://localhost:8080` (mock mode: the cancelled AC888 card in amber;
-data refresh cross-fades at ~250 ms, prominence rises at ~400 ms,
-reduced-motion users see none) — the exit review is a natural place to
-collect that verdict.
+**Next recommended work:** None starts automatically. The project is at a natural decision point: the user should choose the next direction (e.g. resume 0.4–0.7 Ubuntu/Pi infrastructure, justify and begin Phase 4, or plan Phase 5 interaction). Do NOT begin Phase 4 or any Phase 0 deferred item without explicit user direction. See the "Phase 3 exit review record" below and the "Handoff prompt for the next work item" guidance in `AGENTS.md`.
 
 ## Completed
 
@@ -74,6 +60,7 @@ collect that verdict.
 - [DONE] `3.4` — Conditional prominence (completed 2026-08-18; the flight module's attention states — boarding / enroute / delayed / imminent-scheduled countdown — now carry the shared `mm-priority-important` class state-driven, the first real consumer of the *important* level; no rules engine / Phase 6, no per-module prominence CSS, zero visual change by design; see the 3.4 record below).
 - [DONE] `3.5` — Transitions and state changes (completed 2026-08-18; first application of the reserved animation tokens — content changes cross-fade at `--duration-normal`, prominence changes at `--duration-slow`, steady ticking stays animation-free, `prefers-reduced-motion` always disables motion; no new token values, no per-module animation constants; see the 3.5 record below).
 - [DONE] `3.6` — Error/loading/empty states (completed 2026-08-18; loading vs empty are now distinct and intentional in MMM-FlightStatus and MMM-Commute, the calendar list fade is removed per 1.6 Q4, and the state conventions are recorded as a durable rule — token-consistent calm fallbacks throughout, no new tokens/colors/sizes; see the 3.6 record below).
+- [DONE] `Phase 3 exit review` (completed 2026-08-18; the dashboard reads as one product — human review confirmed; alert hue #ffb454 and 3.5 motion accepted; one residual gap — bottom-band flight overlay — mitigated via a single tracked flight and recorded in the roadmap backlog for the user's deferred deeper component dive; Phase 4 NOT started — conditional; see the Phase 3 exit review record below).
 
 ## Sequencing decision — 2026-08-15 (user redirect)
 
@@ -2292,22 +2279,130 @@ design-tokens.md §6) — no new colors/sizes/gaps/tokens were introduced.
 
 ### For the next agent session
 
-1. The current work item is **Phase 3 exit review** (no numbered 3.7
-   exists — the roadmap's next step after 3.6 is "Phase 3 exit: the
-   dashboard should feel like a single product rather than unrelated
-   modules"). Read the 3.1–3.6 records, `docs/ux/design-rules.md` (all
-   sections), `docs/ux/design-tokens.md`, `docs/ux/information-hierarchy.md`,
-   and the Phase 3 intro/exit in `docs/roadmap/execution-roadmap.md` before
-   starting.
-2. The exit review is a verification/decision session: walk the rendered
-   dashboard (mock mode: `FLIGHT_STATUS_MOCK=1`; prod mode: `npm start`
-   with the real `.env`) against the Phase 3 goal ("visual consistency,
-   information hierarchy, and state changes are deliberate across modules")
-   and exit condition, collect the still-pending human verdicts (the 3.3
-   `--color-status-alert` hue and the 3.5 motion), and either declare
-   Phase 3 complete or feed residual gaps back as roadmap items. Do not
-   start Phase 4 (it is conditional: only when real duplicated logic or
-   cross-client requirements justify a shared service).
-3. `npm test` must stay green (6 suites / 530 assertions); keep every value
-   token-driven; no screenshots (AGENTS.md principle 12); one work item per
-   session.
+*This guidance (pointing to the Phase 3 exit review) is superseded — the
+exit review has been completed; see the Phase 3 exit review record below.*
+
+---
+
+# Phase 3 exit review record (2026-08-18)
+
+**Work item:** `Phase 3 exit review` (Phase 3 — Cohesive Dashboard) — status
+**DONE**.
+
+## Review conducted
+
+This was a **verification/decision session** (no implementation beyond the
+one user-directed config change below). The rendered dashboard was walked
+against the Phase 3 goal and exit condition — *"visual consistency,
+information hierarchy, and state changes are deliberate across modules; the
+dashboard feels like a single product rather than unrelated modules"* — by
+**human review** (AGENTS.md principle 12; the agent cannot view/process
+images) at `http://localhost:8080` with the server run in **mock mode**
+(`FLIGHT_STATUS_MOCK=1`, `.env` minus `AEROAPI_KEY`, so yes: mock flights +
+live calendar/commute). The agent additionally verified everything checkable
+without rendering (config map, served resources, mock payload, module JS/CSS,
+tokens — see validation below).
+
+### Review walk (mock mode, mapped to the Phase 3 goal)
+
+- **Visual consistency / tokens (3.1):** shared type scale, spacing rhythm,
+  palette, status colors, border rule, animation tokens all served in
+  `config/custom.css`; no per-module literals.
+- **Information hierarchy / layout (3.2):** Tier 1 anchors — time top-left
+  (scaled back to 3.5rem) and current temperature top-right — balance the top
+  row; Tier 2 columns fill below each anchor (calendar under time, forecast
+  under temperature); bottom band holds commute + flight strips with the
+  subtle content-only top divider. No module in `top_bar`.
+- **Priority / prominence (3.3 + 3.4):** shared `mm-priority-normal /
+  important / urgent` contract; flight attention states (boarding, enroute,
+  delayed, imminent-scheduled countdown) carry `important`; **cancelled AC888
+  renders the `urgent` word in `--color-status-alert` (#ffb454 warm amber)**.
+- **Motion (3.5):** content change cross-fades at `--duration-normal`
+  (250 ms); prominence rise/fall at `--duration-slow` (400 ms); steady
+  ticking is animation-free; `prefers-reduced-motion` suppresses all fades.
+- **Data states (3.6):** loading (null → dimmed `Loading…`) is split from
+  empty (dimmed `No flights to track` / `No commutes configured`) in
+  MMM-FlightStatus and MMM-Commute; the calendar list fade is gone
+  (`fade: false`); unavailable/stale/partial fallbacks are calm and
+  token-consistent.
+
+## Human verdicts (collected 2026-08-18)
+
+- **(a) `--color-status-alert` hue (#ffb454 warm amber)** on the cancelled
+  AC888 card — **ACCEPTED as final** ("The alert hue is good").
+- **(b) 3.5 motion treatment** — 250 ms content cross-fade, 400 ms prominence
+  cross-fade, none for reduced-motion: **ACCEPTED** (user initially saw no
+  motion because mock mode has no refresh timer by design — 2.7 — and the
+  quiescent provider cadence is 120 min; after a page reload the 250 ms
+  content cross-fade was confirmed: "the transition looks good").
+
+Both `docs/ux/design-tokens.md` (§4/§6/§7) and `docs/ux/design-rules.md`
+(flight-status-emphasis + prominence contract) were updated to record the
+hue and motion verdicts as accepted/final.
+
+## Decision — Phase 3 exits cleanly
+
+The exit condition is met: the dashboard reads as one product. **One real
+gap** was raised and resolved:
+
+- **Bottom-band flight overlay.** More than one row of flight cards pushes
+  the bottom band upward so it can overlay the weather/calendar regions
+  (observed in mock mode with the 8-flight coverage set). **User-directed
+  mitigation (the only config change this session):** track a **single
+  flight** — `config/config.js` `flights[]` reduced from `AC123` + `WS654`
+  to `AC123` only (WS654 always degraded to `unknown`/"Status unavailable"
+  noise). Swapping the tracked ident is a one-line config change. The layout
+  itself is **not** fixed — the user plans to dive deeper into the flight
+  (and calendar) components once the committed roadmap steps are done
+  (recorded under roadmap "Later candidates" → **Phase 3 exit review
+  residual**; new numbered item only when the user approves).
+
+## Validation performed
+
+- `npm run check` (Node 26.1.0 / npm 11.13.0) ✓
+- `npm test` → **6 suites / 530 assertions all pass** ✓ (unchanged by this
+  session — no test files touched)
+- `node --check config/config.js` after the single-flight edit ✓
+- `npm run config:check` (from `MagicMirror/` after sync) in **dev** /
+  **mock** (`FLIGHT_STATUS_MOCK=1`) / **provider** (`AEROAPI_KEY=dummy`) ✓
+- Full server run **mock** (`.env` minus `AEROAPI_KEY`, `FLIGHT_STATUS_MOCK=1`):
+  HTTP 200 (2956 bytes); all helpers loaded (weather, updatenotification,
+  calendar, MMM-Commute, MMM-FlightStatus); rendered module→region map =
+  top_left [clock, calendar], top_right [weather ×2], bottom_left
+  [updatenotification], bottom_bar [MMM-Commute, MMM-FlightStatus] — no
+  module in `top_bar`; round-trip via `test/roundtrip-probe.js` → `FLIGHT_DATA`
+  source `mock`, 8 flights, all states incl. cancelled AC888; `calendar fade:
+  false` and `flight mock: true` in the served config; served module JS
+  carries the 3.6 empty-state strings; served `config/custom.css` carries
+  the priority classes, `--color-status-alert: #ffb454`, and the 3.5 Motion
+  markers ✓
+
+## Crumbs / follow-ups
+
+- **Phase 4 was NOT started** — it is conditional (needs demonstrated
+  duplicated logic or cross-client requirements; none exist).
+- **0.4–0.7 remain DEFERRED** pending Ubuntu/Pi access.
+- No `flights` config test is asserted (2.9's integration suite uses its own
+  fixtures), so the reduced `flights[]` needs no test change; `npm test`
+  stays at 6 suites / 530 assertions.
+- The deferred deeper flight-component/calendar review is in the roadmap
+  backlog (see "Phase 3 exit review residual").
+
+## For the next agent session
+
+1. **Do not start Phase 4.** It is conditional: it requires real duplicated
+   logic or cross-client requirements that are not demonstrated. Do not begin
+   it merely because it is next on the roadmap.
+2. **Do not start 0.4–0.7** (DEFERRED until Ubuntu/Pi infrastructure is
+   available).
+3. The project is at a **decision point with no eligible TODO**. The user
+   should choose the next direction. Likely candidates to raise with the user:
+   (a) resume the deferred Ubuntu server / Raspberry Pi display-client
+   infrastructure (0.4–0.7); (b) justify and begin Phase 4 (shared
+   home-information service); (c) plan Phase 5 interaction (needs the
+   physical display/touch hardware).
+4. `npm test` must stay green (6 suites / 530 assertions); keep every value
+   token-driven; no screenshots (AGENTS.md principle 12).
+5. The dashboard now tracks **one** flight (AC123) in provider mode — the
+   bottom-band overlay from multi-row flight cards is mitigated per the user's
+   direction, with the deeper flight/component dive deferred.

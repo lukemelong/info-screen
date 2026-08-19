@@ -72,8 +72,8 @@ tokens — never introduce a new hex color, font size, or gap constant when a to
   **`cancelled` is the *urgent* state (3.3):** its state word carries the
   shared `mm-priority-urgent` class (`CANCELLED` renders in
   `--color-status-alert`, semibold, uppercase — `.bright` retained for the
-  case rule; the alert hue is pending human visual review, see
-  `design-tokens.md` §6). **3.4 (conditional prominence):** the attention
+  case rule; the alert hue #ffb454 is **confirmed by human review in the
+  Phase 3 exit review (2026-08-18)**, see `design-tokens.md` §6). **3.4 (conditional prominence):** the attention
   state words now also carry the shared `mm-priority-important` class
   (state-driven, so a far-future `scheduled` flight stays calm and rises as
   its departure nears — the first real consumer of the *important* level).
@@ -122,8 +122,8 @@ rules:
 - **Treatments:** `normal` = standard text + regular weight (explicit
   baseline/reset); `important` = `--color-status-attention` + semibold
   ("worth a glance"); `urgent` = `--color-status-alert` + semibold ("needs
-  action now" — the first application of the reserved alert hue, pending
-  human visual review at `http://localhost:8080`, `design-tokens.md` §6).
+  action now" — the first application of the reserved alert hue, **confirmed
+  by human review in the Phase 3 exit review (2026-08-18)**; `design-tokens.md` §6).
 - **Color/weight only.** Uppercase stays a text convention
   (`design-tokens.md` §1) — a module that wants uppercase state words keeps
   its own rule (the flight module's `.bright` rule).

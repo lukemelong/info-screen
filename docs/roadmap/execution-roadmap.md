@@ -776,6 +776,13 @@ Captured from real household use of the baseline dashboard (see `docs/roadmap/wo
 - **Remove/dislike the list fade-out gradient** — calendar/commute fade; "If it is going to take that space, it might as well just show all the data". → Phase 3 (3.1 / 3.6).
 - **Tap-to-expand detail views (natural expectations)** — weather: temperature over time, rain chance over time, pressure, wind for the touched day; calendar: event date, time, notes; commute: planned-route summary ("Taking {main_rd} then {next_main_rd}", no turn-by-turn) and traffic-cause detail. → Phase 5 (5.2 tap-to-expand / 5.3 detail views).
 
+### Phase 3 exit review residual (2026-08-18)
+
+Raised during the Phase 3 exit review (see `docs/roadmap/work-log.md` → "Phase 3 exit review record"). Backlog only — **do not implement without a new work item.**
+
+- **Bottom-band flight layout / overlay** — more than one row of flight cards pushes the bottom band upward so it can overlay the weather/calendar regions (observed in mock mode with the 8-flight coverage set). **User-approved mitigation (applied):** track a single flight (`config/config.js` `flights[]` → one ident, AC123; WS654 removed) so provider mode shows one card. The layout itself is **not** fixed — the user plans a deeper dive into these components once the committed roadmap steps are done. Deferred options to evaluate then: cap/wrap the flight strip so the band never overlays other regions, or a multi-flight presentation that fits the band (e.g. horizontal scroll/compact rows). → later candidates / new numbered item after the user's deeper component review.
+- **Deeper component dive (user-stated plan)** — the user will review the flight (and calendar) components in depth "once we get through the steps that we already have planned" (i.e. after the committed roadmap items). Calendar full review was already flagged in 1.6 (segmentation backlog line above); the flight component dive is new. → later candidates.
+
 When a later candidate becomes a real requirement, create a focused feature document and add a numbered work item rather than inserting ad-hoc implementation into an existing task.
 
 ---

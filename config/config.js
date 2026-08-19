@@ -157,8 +157,12 @@ if (process.env.AEROAPI_KEY || process.env.FLIGHT_STATUS_MOCK === "1") {
 			flights: [
 				// Tracked flights — used by provider mode (2.3+). Mock mode
 				// serves its deterministic state-coverage set instead.
-				{ id: "AC123", origin: "YUL", destination: "YYZ" },
-				{ id: "WS654", origin: "YOW", destination: "YYC" }
+				// Phase 3 exit review (2026-08-18): single flight only — more
+				// than one row of flight cards pushes the bottom band up so it
+				// can overlay other regions. User-approved mitigation until the
+				// deeper flight-component/layout dive (see roadmap backlog).
+				// Swap the ident here to track a different flight.
+				{ id: "AC123", origin: "YUL", destination: "YYZ" }
 			]
 		}
 	});

@@ -155,8 +155,9 @@ Emphasis levels (the status semantics, §6):
   delayed, imminent departure). This is the *important* prominence level
   (3.3); first *real* consumer of the shared class is 3.4 (below).
 - `alert` — `--color-status-alert`; **first applied in 3.3** as the *urgent*
-  prominence level (`mm-priority-urgent`); hue `#ffb454` pending human
-  visual review (3.6 alert overlay remains a later use).
+  prominence level (`mm-priority-urgent`); hue `#ffb454` **accepted by human
+  review in the Phase 3 exit review (2026-08-18)** — treated as final
+  (3.6 alert overlay remains a later use).
 
 Rule: one emphasis level per line of text; a card leads with its attention
 segment on the state line only.
@@ -222,7 +223,7 @@ state, freshness, availability).
 |---|---|---|
 | `--color-status-calm` | `var(--color-text-dimmed)` | Stable/satisfactory states: scheduled (far future), departed, landed, unknown, unavailable, stale tag. Sentence case, regular weight |
 | `--color-status-attention` | `var(--color-text-bright)` | States worth a glance: boarding, enroute, delayed, imminent departure. `.bright` + semibold + uppercase on the state word (the *important* prominence level, 3.3) |
-| `--color-status-alert` | `#ffb454` (warm amber) | **Applied** — first used in 3.3 as the `urgent` prominence level (`mm-priority-urgent`; reference consumer: cancelled flights). The warm-amber hue requires human visual review before it is treated as final: if the review rejects it, change the value here + in `config/custom.css` only (token-driven, one line). Also reserved for the 3.6 alert overlay |
+| `--color-status-alert` | `#ffb454` (warm amber) | **Applied + accepted** — first used in 3.3 as the `urgent` prominence level (`mm-priority-urgent`; reference consumer: cancelled flights). The warm-amber hue was **confirmed by human review in the Phase 3 exit review (2026-08-18)** and is final. Also reserved for the 3.6 alert overlay |
 
 Notes:
 
@@ -251,7 +252,9 @@ Notes:
 Tokens are **first applied in 3.5** ("Transitions and state changes") — the
 reserved `--duration-*` / `--ease-*` tokens are consumed by
 MMM-FlightStatus's updateDom transitions (and the token-layer CSS), with
-**no new values**:
+**no new values**. The 3.5 motion treatment (250 ms content cross-fade /
+400 ms prominence cross-fade / none for reduced-motion) was **confirmed by
+human review in the Phase 3 exit review (2026-08-18)**.
 
 | Token | Value | Applied in 3.5 |
 |---|---|---|
