@@ -44,6 +44,8 @@ The check verifies Node and npm against the required range and exits non-zero on
   - `GOOGLE_MAPS_API_KEY` — Google Maps Distance Matrix API key (MMM-Commute module).
 - Document required secrets by name, never by value (see `docs/architecture/data-and-integration.md`).
 - Never hard-code credentials in browser-side module code. The commute key is read server-side via `process.env.GOOGLE_MAPS_API_KEY` in the module's `node_helper.js` and is never present in the client config.
+- This repository is public. Keep household details (addresses, names, schedules, travel, machine/network details) out of code, docs, the work log and commit messages.
+- `scripts/check-private-values.sh` blocks changes that contain a value from `.env`. Git does not clone hooks, so on each new development checkout create executable `.git/hooks/pre-commit` (runs it with `commit`) and `.git/hooks/pre-push` (runs it with `range <remote-sha>..<local-sha>`).
 
 ### Custom modules
 
