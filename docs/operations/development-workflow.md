@@ -126,6 +126,38 @@ MagicMirror's own `npm start` (run inside `MagicMirror/`) launches the Electron 
 - Server-only mode does not require Electron; `npm run install-mm` (production deps) is sufficient.
 - The clone is git-ignored; do not commit MagicMirror itself.
 
+## Home server deployment (Raspberry Pi)
+
+Needs a 64-bit OS. Network settings and secrets live in the Pi's `.env`, never in git.
+
+First install, on the Pi:
+
+```bash
+git clone https://github.com/lukemelong/info-screen.git
+```
+
+Copy `.env` from the development machine into the new folder:
+
+```bash
+scp .env <user>@<pi-host>:info-screen/.env
+```
+
+Then, on the Pi:
+
+```bash
+bash info-screen/scripts/setup-pi.sh
+```
+
+The script installs the pinned Node and MagicMirror versions, allows the local subnet to connect, and installs the `kitchen-dashboard` systemd service. To update, `git pull` and run it again.
+
+| Task | Command (on the Pi) |
+|---|---|
+| Is it running? | `systemctl status kitchen-dashboard` |
+| Recent logs | `journalctl -u kitchen-dashboard -n 50` |
+| Restart | `sudo systemctl restart kitchen-dashboard` |
+
+Devices in `DASHBOARD_ALLOWED_IPS` see everything on the dashboard, including calendar events. Narrow the list to single addresses to limit this. Do not forward the port on the router.
+
 ## Development loop
 
 1. Read the current feature/architecture documents.

@@ -4,7 +4,7 @@ This is the durable record of decisions that should not be casually reversed by 
 
 ## ADR-001 — Ubuntu server is the primary host
 
-**Status:** Accepted
+**Status:** Host choice superseded by ADR-011
 
 **Decision:** Run MagicMirror² on the existing Ubuntu home server rather than making the Raspberry Pi the primary application host.
 
@@ -14,7 +14,7 @@ This is the durable record of decisions that should not be casually reversed by 
 
 ## ADR-002 — Raspberry Pi 4 is a display client
 
-**Status:** Accepted
+**Status:** Superseded by ADR-011
 
 **Decision:** Use the Raspberry Pi 4 as the initial physical display endpoint.
 
@@ -120,3 +120,21 @@ This is the durable record of decisions that should not be casually reversed by 
 - Exceeding 10 result sets/min is throttled by FlightAware; the module should space requests to stay within the limit.
 
 **Consequence:** Phase 2's `MMM-FlightStatus` module integrates AeroAPI through its server-side node helper; the polling design must respect the free monthly credit and the 10 result sets/min limit. If usage ever outgrows the Personal tier, AeroDataBox (free 600 units/month) is the recorded fallback candidate from the 2.1 research.
+
+## ADR-011 — The Raspberry Pi home server is the host
+
+**Status:** Accepted (user direction, 2026-12-07)
+
+**Decision:** Run MagicMirror² server-only on the household's Raspberry Pi (2 GB, Debian 13, headless) as a native systemd service. View it from a browser on another machine, currently a laptop.
+
+**Rationale:** This Pi is the home server actually available.
+
+**Consequence:** Supersedes the host choice in ADR-001 and the display-client role in ADR-002. No screen is attached to the Pi; any browser on the allowed network is a display client, so multiple displays remain possible. The server stays LAN-only (ADR-007), limited by an IP allow-list.
+
+## ADR-012 — The private calendar link is proxied server-side
+
+**Status:** Accepted
+
+**Decision:** The built-in calendar module is given a local address; `MMM-CalendarFeed` answers it, for requests from the host only, by fetching `ICS_URL`.
+
+**Rationale:** MagicMirror 2.37.0 sends a calendar module's URL to browsers, in the served config and with each batch of events (ADR-006).

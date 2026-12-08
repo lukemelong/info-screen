@@ -47,7 +47,7 @@ while IFS='=' read -r key value || [[ -n "${key}" ]]; do
 	case "${key}" in
 		# Not sensitive on their own, or too common to match reliably.
 		# COMMUTE_1_NAME is the repo owner's name, which git already records.
-		COMMUTE_1_NAME | *_FLIP_TIME | FLIGHT_STATUS_MOCK) ;;
+		COMMUTE_1_NAME | *_FLIP_TIME | FLIGHT_STATUS_MOCK | DASHBOARD_ADDRESS | DASHBOARD_PORT) ;;
 		*_NAME) check "${key}" "${value}" -w ;;
 		*_ADDRESS)
 			check "${key}" "${value}"

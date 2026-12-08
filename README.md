@@ -1,6 +1,6 @@
 # Kitchen Dashboard
 
-A household information system built around MagicMirror², hosted on an Ubuntu home server and displayed through dedicated clients such as a Raspberry Pi 4.
+A household information system built around MagicMirror², hosted on a Raspberry Pi home server and viewed from browsers on the home network.
 
 ## Agent entry point
 
@@ -11,10 +11,10 @@ The repository uses Goose's project context mechanism via `.goosehints`. Goose d
 ## Architecture at a glance
 
 ```text
-Ubuntu server
+Raspberry Pi home server
   └── MagicMirror² server
           |
-          +---- Raspberry Pi 4 + display
+          +---- browser on a laptop
           +---- additional displays/clients later
 ```
 

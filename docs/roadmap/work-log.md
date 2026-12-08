@@ -23,6 +23,14 @@ This file is the persistent handoff/status record for agents.
 
 **Next recommended work:** None starts automatically. The project is at a natural decision point: the user should choose the next direction (e.g. resume 0.4–0.7 Ubuntu/Pi infrastructure, justify and begin Phase 4, or plan Phase 5 interaction). Do NOT begin Phase 4 or any Phase 0 deferred item without explicit user direction. See the "Phase 3 exit review record" below and the "Handoff prompt for the next work item" guidance in `AGENTS.md`.
 
+## Pi deployment — 0.4 / 0.5 (2026-12-07, IN PROGRESS)
+
+The user redirected deployment to a headless Raspberry Pi home server viewed from a laptop (ADR-011). This supersedes "None eligible to start" above and the Ubuntu wording in the deferred items.
+
+- Repo side done: configurable listen address and allow-list, `MMM-CalendarFeed` (ADR-012), `scripts/setup-pi.sh` with a systemd service, commute refresh 10 → 20 min to stay within Google's free allowance.
+- Checked on the dev machine with dummy data: allowed and blocked addresses, calendar renders through the proxy, link absent from served config and logs, `/cors` disabled. `setup-pi.sh` was dry-run with stand-in Linux tools only.
+- **Not yet verified:** the install, boot start and live data on the Pi itself.
+
 ## Completed
 
 - [DONE] Defined server-centric architecture: Ubuntu server as system host.

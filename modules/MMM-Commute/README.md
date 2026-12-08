@@ -54,7 +54,7 @@ if (process.env.GOOGLE_MAPS_API_KEY) {
     position: "bottom_bar",
     config: {
       timezone: "America/Toronto",
-      updateInterval: 10 * 60 * 1000,           // refresh cadence
+      updateInterval: 20 * 60 * 1000,           // refresh cadence
       commutes: [
         {
           name: process.env.COMMUTE_1_NAME || "Person 1",  // display name
@@ -101,15 +101,14 @@ Add more `COMMUTE_N_WORK_ADDRESS` vars for additional commutes.
   shows `Name · unavailable` for the affected commute and **never** breaks the
   rest of the dashboard.
 - The last good result is retained across temporary failures.
-- The default 10-minute refresh is far below Google's free monthly credit
-  (two commutes = two Distance Matrix elements per refresh).
+- Refresh frequency affects cost: see "Cost guardrails" below.
 
 ## Getting a Google Maps API key
 
 1. Go to <https://console.cloud.google.com/> and sign in.
 2. Create (or select) a project.
-3. Enable **Billing** on the project (required even for the free tier; Google
-   gives a recurring monthly credit).
+3. Enable **Billing** on the project (required even to use the free monthly
+   allowance).
 4. Enable the **Distance Matrix API** (APIs & Services → Library → search
    "Distance Matrix" → Enable).
 5. Create an API key (APIs & Services → Credentials → Create credentials →
@@ -121,9 +120,17 @@ Add more `COMMUTE_N_WORK_ADDRESS` vars for additional commutes.
 
 ## Cost guardrails
 
-The module fetches once per `updateInterval` (default 10 minutes) and requests
-one origin→destination element per commute. Google bills Distance Matrix per
-element and provides a substantial free monthly credit, so a two-commute
-household stays comfortably within the free tier. If a billing/quota limit is
-ever hit, the API returns an error status and the module degrades gracefully
-rather than retrying aggressively.
+Each refresh requests one element per commute. Because the module asks for
+traffic-aware times, these bill as **Distance Matrix Advanced**: 5,000 free
+elements a month, then US$10 per 1,000 (Google Maps Platform pricing, checked
+December 2026).
+
+| Refresh interval (2 commutes, running all month) | Elements / month |
+|---|---|
+| 10 minutes | about 8,900 (over the free allowance) |
+| 20 minutes (`config/config.js`) | about 4,500 |
+
+Page reloads reuse cached data younger than the interval. Restarts, and a
+second running copy (for example on a dev machine), add to the total. The
+Distance Matrix API is a legacy product that new Google Cloud projects can no
+longer enable.

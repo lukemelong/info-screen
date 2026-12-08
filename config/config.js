@@ -24,6 +24,17 @@
  * from rendering stuck/empty conditional modules, and the layout is designed
  * to remain stable when either is absent.
  */
+
+// Where the server listens. Defaults keep it private to this machine. On the
+// home server, .env sets DASHBOARD_ADDRESS=0.0.0.0 and lists who may connect
+// in DASHBOARD_ALLOWED_IPS (comma-separated addresses or CIDR ranges).
+const address = process.env.DASHBOARD_ADDRESS || "localhost";
+const port = Number(process.env.DASHBOARD_PORT || 8080);
+const allowedIps = (process.env.DASHBOARD_ALLOWED_IPS || "")
+	.split(",")
+	.map((ip) => ip.trim())
+	.filter(Boolean);
+
 const modules = [
 	// Full-screen notification overlay. No position: the alert module renders
 	// its own overlay above the regions.
@@ -82,7 +93,11 @@ const modules = [
 // Shared household calendar (Tier 2) — included only when a feed URL is
 // configured. 3.2: sits under the time in the left column (the top row is
 // the two Tier 1 anchors; Tier 2 fills the columns below each anchor).
+// The private link itself stays on the server: the calendar module is given a
+// local address that MMM-CalendarFeed answers (see its node_helper.js).
 if (process.env.ICS_URL) {
+	const feedHost = address === "localhost" ? "localhost" : "127.0.0.1";
+	modules.push({ module: "MMM-CalendarFeed" });
 	modules.push({
 		module: "calendar",
 		header: "Calendar",
@@ -99,7 +114,7 @@ if (process.env.ICS_URL) {
 			calendars: [
 				{
 					symbol: "calendar-days",
-					url: "${ICS_URL}"
+					url: `http://${feedHost}:${port}/calendar-feed`
 				}
 			]
 		}
@@ -120,7 +135,9 @@ if (process.env.GOOGLE_MAPS_API_KEY) {
 		position: "bottom_bar",
 		config: {
 			timezone: "America/Toronto",
-			updateInterval: 10 * 60 * 1000, // 10 minutes (comfortably within free tier)
+			// 20 minutes: 2 lookups each, about 4,500 a month, under Google's
+			// 5,000 free traffic-aware lookups (see MMM-Commute/README.md).
+			updateInterval: 20 * 60 * 1000,
 			commutes: [
 				{
 					name: process.env.COMMUTE_1_NAME || "Person 1",
@@ -198,10 +215,11 @@ modules.push(
 );
 
 let config = {
-	address: "localhost", // Listen on loopback (LAN access is deferred until Ubuntu deployment)
-	port: 8080,
+	address,
+	port,
 	basePath: "/",
-	ipWhitelist: ["127.0.0.1", "::ffff:127.0.0.1", "::1"],
+	ipWhitelist: ["127.0.0.1", "::ffff:127.0.0.1", "::1", ...allowedIps],
+	cors: "disabled", // no open web proxy for devices on the network
 
 	useHttps: false,
 	httpsPrivateKey: "",

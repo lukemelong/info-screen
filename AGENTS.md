@@ -10,9 +10,9 @@ The guiding framing is:
 
 ## Current architectural direction
 
-- Ubuntu home server is the primary application host and system "brain".
-- MagicMirror² runs on the Ubuntu server in server-only mode.
-- A Raspberry Pi 4 is a display appliance/client, running a fullscreen browser or MagicMirror client-only mode.
+- A Raspberry Pi home server is the primary application host and system "brain" (ADR-011).
+- MagicMirror² runs on it in server-only mode, with no screen attached.
+- Display clients are browsers on other machines (currently a laptop); a dedicated display appliance may be added later.
 - Multiple display clients must remain possible.
 - MagicMirror modules are the presentation layer and can use Node helpers for server-side work.
 - Start integrations simply; introduce a separate shared home-information service only when there is a concrete need for shared data, caching, normalization, or multi-client consumption.

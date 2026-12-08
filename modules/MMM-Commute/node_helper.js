@@ -19,6 +19,7 @@ module.exports = NodeHelper.create({
 	config: null,
 	// Last successful payload, re-sent to a reconnecting client.
 	lastData: null,
+	lastFetchAt: 0,
 	fetching: false,
 	timer: null,
 
@@ -40,8 +41,12 @@ module.exports = NodeHelper.create({
 				this.sendSocketNotification("COMMUTE_DATA", this.lastData);
 			}
 
-			this.fetchAll();
-			this.startTimer();
+			// Each lookup is billable, so a page reload only fetches when the
+			// cached data is older than the refresh interval.
+			if (Date.now() - this.lastFetchAt >= (payload.updateInterval || 0)) {
+				this.fetchAll();
+				this.startTimer();
+			}
 		} else if (notification === "STOP_COMMUTE") {
 			this.clearTimer();
 		}
@@ -87,6 +92,7 @@ module.exports = NodeHelper.create({
 			}
 
 			this.lastData = { commutes: results };
+			this.lastFetchAt = Date.now();
 			this.sendSocketNotification("COMMUTE_DATA", this.lastData);
 		} catch (error) {
 			Log.error(`[MMM-Commute] fetch failed: ${error.message}`);
