@@ -122,41 +122,13 @@ MagicMirror's own `npm start` (run inside `MagicMirror/`) launches the Electron 
 
 ### Notes
 
-- Default config binds `localhost:8080` with IP whitelist `127.0.0.1` / `::1`. LAN/server-only binding is configured in Phase 0.4.
+- Default config binds `localhost:8080` with IP whitelist `127.0.0.1` / `::1`. A server opens it to the network through `DASHBOARD_*` settings in `.env` (see `server-setup.md`).
 - Server-only mode does not require Electron; `npm run install-mm` (production deps) is sufficient.
 - The clone is git-ignored; do not commit MagicMirror itself.
 
-## Home server deployment (Raspberry Pi)
+## Server deployment
 
-Needs a 64-bit OS. Network settings and secrets live in the Pi's `.env`, never in git.
-
-First install, on the Pi:
-
-```bash
-git clone https://github.com/lukemelong/info-screen.git
-```
-
-Copy `.env` from the development machine into the new folder:
-
-```bash
-scp .env <user>@<pi-host>:info-screen/.env
-```
-
-Then, on the Pi:
-
-```bash
-bash info-screen/scripts/setup-pi.sh
-```
-
-The script installs the pinned Node and MagicMirror versions, allows the local subnet to connect, and installs the `kitchen-dashboard` systemd service. To update, `git pull` and run it again.
-
-| Task | Command (on the Pi) |
-|---|---|
-| Is it running? | `systemctl status kitchen-dashboard` |
-| Recent logs | `journalctl -u kitchen-dashboard -n 50` |
-| Restart | `sudo systemctl restart kitchen-dashboard` |
-
-Devices in `DASHBOARD_ALLOWED_IPS` see everything on the dashboard, including calendar events. Narrow the list to single addresses to limit this. Do not forward the port on the router.
+See `server-setup.md` for requirements, install, verification and troubleshooting.
 
 ## Development loop
 
@@ -173,10 +145,10 @@ Devices in `DASHBOARD_ALLOWED_IPS` see everything on the dashboard, including ca
 
 The initial production-like runtime should be simple:
 
-- Ubuntu server hosts MagicMirror²
+- a home server hosts MagicMirror²
 - process starts on boot
 - logs are accessible
-- Pi/display client starts automatically
+- display client starts automatically
 - configuration is versioned where safe
 - secrets are external to source control
 
@@ -186,7 +158,7 @@ The operator should be able to answer:
 
 - Is MagicMirror running?
 - Is the dashboard reachable on the LAN?
-- Is the Pi connected?
+- Is the display client connected?
 - Is a provider failing, or is the whole application failing?
 - How do I restart the relevant process?
 

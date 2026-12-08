@@ -4,7 +4,7 @@ This is the durable record of decisions that should not be casually reversed by 
 
 ## ADR-001 — Ubuntu server is the primary host
 
-**Status:** Host choice superseded by ADR-011
+**Status:** Accepted; generalized by ADR-011
 
 **Decision:** Run MagicMirror² on the existing Ubuntu home server rather than making the Raspberry Pi the primary application host.
 
@@ -14,7 +14,7 @@ This is the durable record of decisions that should not be casually reversed by 
 
 ## ADR-002 — Raspberry Pi 4 is a display client
 
-**Status:** Superseded by ADR-011
+**Status:** Accepted
 
 **Decision:** Use the Raspberry Pi 4 as the initial physical display endpoint.
 
@@ -121,15 +121,15 @@ This is the durable record of decisions that should not be casually reversed by 
 
 **Consequence:** Phase 2's `MMM-FlightStatus` module integrates AeroAPI through its server-side node helper; the polling design must respect the free monthly credit and the 10 result sets/min limit. If usage ever outgrows the Personal tier, AeroDataBox (free 600 units/month) is the recorded fallback candidate from the 2.1 research.
 
-## ADR-011 — The Raspberry Pi home server is the host
+## ADR-011 — Deployment does not depend on a particular server
 
 **Status:** Accepted (user direction, 2026-12-07)
 
-**Decision:** Run MagicMirror² server-only on the household's Raspberry Pi (2 GB, Debian 13, headless) as a native systemd service. View it from a browser on another machine, currently a laptop.
+**Decision:** Support any 64-bit Linux server with systemd, installed natively by `scripts/setup-server.sh`. Machine-specific values (listen address, port, allowed devices, secrets) live in that server's `.env`.
 
-**Rationale:** This Pi is the home server actually available.
+**Rationale:** The server is the owner's choice and may change.
 
-**Consequence:** Supersedes the host choice in ADR-001 and the display-client role in ADR-002. No screen is attached to the Pi; any browser on the allowed network is a display client, so multiple displays remain possible. The server stays LAN-only (ADR-007), limited by an IP allow-list.
+**Consequence:** Generalizes ADR-001: the central-server role stands, without requiring Ubuntu or a specific machine. The server stays LAN-only (ADR-007), limited by an IP allow-list.
 
 ## ADR-012 — The private calendar link is proxied server-side
 

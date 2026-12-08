@@ -9,7 +9,7 @@ Goal: establish a reliable development and runtime foundation.
 Key outcomes:
 
 - repository structure
-- Ubuntu MagicMirror server-only deployment
+- MagicMirror server-only deployment on a home server
 - Raspberry Pi/browser display client
 - reliable startup/restart
 - LAN-only access

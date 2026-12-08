@@ -7,7 +7,7 @@
                               |
                               v
                     +-----------------------+
-                    |     Ubuntu server     |
+                    |      Home server      |
                     |                       |
                     |  MagicMirror² server  |
                     |  Custom module logic  |
@@ -26,7 +26,7 @@
 
 ## Server role
 
-The Ubuntu server is the primary application host and source of truth for the dashboard runtime.
+The home server is the primary application host and source of truth for the dashboard runtime.
 
 Responsibilities:
 
@@ -92,7 +92,7 @@ MagicMirror modules
 
 ## Deployment philosophy
 
-Prefer a simple native Ubuntu deployment first. Docker can be reconsidered later if it solves a real operational problem. Avoid orchestration platforms for this project unless the system's complexity changes dramatically.
+Prefer a simple native Linux deployment first. Docker can be reconsidered later if it solves a real operational problem. Avoid orchestration platforms for this project unless the system's complexity changes dramatically.
 
 ## Network/security boundary
 

@@ -12,24 +12,15 @@ This file is the persistent handoff/status record for agents.
 
 ## Current state
 
-**Current phase:** Phase 3 — Cohesive Dashboard is **COMPLETE** (exit review passed 2026-08-18). Development proceeds on the macOS workstation; Ubuntu/Pi infrastructure deferred.
+**Current phase:** Phases 1–3 are **COMPLETE**. Server deployment (Phase 0) has resumed.
 
-**Current work item:** **None eligible to start.** Phase 3 (3.1–3.6 + exit review) is DONE. The remaining roadmap items are all deferred or conditional:
-- Phase 0 items **0.4–0.7** are **DEFERRED** pending Ubuntu server / Raspberry Pi setup (dependencies unsatisfied — no hostname/IP/SSH, no Pi hardware configured).
-- **Phase 4** (Home Information Service) is **conditional** — do not start merely because it is next. It requires a demonstrated need (real duplicated logic or cross-client requirements) that does not currently exist.
-- **Phase 5** (Interaction) and **Phase 6** (Household Intelligence) depend on the above (interaction needs the physical display/touch hardware; both benefit from Phase 4's extraction decision). They are not eligible without user redirection.
+**Current work item:** **0.4 / 0.5 — install on the owner's server.** Follow `docs/operations/server-setup.md`. Ask which server; do not assume one.
 
-**Current status:** DONE (Phase 3 exit review completed 2026-08-18; see the Phase 3 exit review record below).
+**Current status:** IN PROGRESS (2026-12-07). The repository side is done; nothing is verified on a real server.
 
-**Next recommended work:** None starts automatically. The project is at a natural decision point: the user should choose the next direction (e.g. resume 0.4–0.7 Ubuntu/Pi infrastructure, justify and begin Phase 4, or plan Phase 5 interaction). Do NOT begin Phase 4 or any Phase 0 deferred item without explicit user direction. See the "Phase 3 exit review record" below and the "Handoff prompt for the next work item" guidance in `AGENTS.md`.
-
-## Pi deployment — 0.4 / 0.5 (2026-12-07, IN PROGRESS)
-
-The user redirected deployment to a headless Raspberry Pi home server viewed from a laptop (ADR-011). This supersedes "None eligible to start" above and the Ubuntu wording in the deferred items.
-
-- Repo side done: configurable listen address and allow-list, `MMM-CalendarFeed` (ADR-012), `scripts/setup-pi.sh` with a systemd service, commute refresh 10 → 20 min to stay within Google's free allowance.
-- Checked on the dev machine with dummy data: allowed and blocked addresses, calendar renders through the proxy, link absent from served config and logs, `/cors` disabled. `setup-pi.sh` was dry-run with stand-in Linux tools only.
-- **Not yet verified:** the install, boot start and live data on the Pi itself.
+- Done: configurable listen address and allow-list, `MMM-CalendarFeed` (ADR-012), `scripts/setup-server.sh` with a systemd service (ADR-011), commute refresh 10 → 20 min to stay within Google's free allowance.
+- Checked on the dev machine with dummy data: allowed and blocked addresses, calendar renders through the proxy, link absent from served config and logs, `/cors` disabled. The setup script was dry-run with stand-in Linux tools only.
+- Still to do: install, boot start and live data on the server; then 0.6 (display client) and 0.7 (recovery). Phase 4 remains conditional.
 
 ## Completed
 
@@ -81,6 +72,8 @@ The user redirected deployment to a headless Raspberry Pi home server viewed fro
 - The Ubuntu server remains the intended production host (ADR-001/ADR-002). This is a **sequencing change only**, not an architecture change.
 
 ## Deferred infrastructure work (pick up later)
+
+_Historical (2026-08-15). See "Current state" for today's status._
 
 Paused, not dropped. Full instructions remain in `docs/roadmap/execution-roadmap.md`.
 
@@ -2398,19 +2391,11 @@ gap** was raised and resolved:
 
 ## For the next agent session
 
-1. **Do not start Phase 4.** It is conditional: it requires real duplicated
-   logic or cross-client requirements that are not demonstrated. Do not begin
-   it merely because it is next on the roadmap.
-2. **Do not start 0.4–0.7** (DEFERRED until Ubuntu/Pi infrastructure is
-   available).
-3. The project is at a **decision point with no eligible TODO**. The user
-   should choose the next direction. Likely candidates to raise with the user:
-   (a) resume the deferred Ubuntu server / Raspberry Pi display-client
-   infrastructure (0.4–0.7); (b) justify and begin Phase 4 (shared
-   home-information service); (c) plan Phase 5 interaction (needs the
-   physical display/touch hardware).
-4. `npm test` must stay green (6 suites / 530 assertions); keep every value
+1. Work from "Current state" at the top of this file. Install steps are in
+   `docs/operations/server-setup.md`.
+2. **Do not start Phase 4.** It is conditional: it requires real duplicated
+   logic or cross-client requirements that are not demonstrated.
+3. `npm test` must stay green (6 suites / 530 assertions); keep every value
    token-driven; no screenshots (AGENTS.md principle 12).
-5. The dashboard now tracks **one** flight (AC123) in provider mode — the
-   bottom-band overlay from multi-row flight cards is mitigated per the user's
-   direction, with the deeper flight/component dive deferred.
+4. This repository is public: record no addresses, hostnames or household
+   details here.

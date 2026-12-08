@@ -7,7 +7,7 @@ Establish a stable development and deployment foundation for a server-hosted Mag
 ## Desired end state
 
 ```text
-Ubuntu server
+Home server
   └── MagicMirror² server-only
           |
           +---- Kitchen Raspberry Pi 4 -> fullscreen display
@@ -28,7 +28,7 @@ Acceptance criteria:
 - a new developer can understand how to run the project from repository documentation
 - secrets are not committed
 
-### 0.2 Ubuntu MagicMirror deployment
+### 0.2 MagicMirror server deployment
 
 - [ ] install/verify supported Node.js and MagicMirror² versions
 - [ ] configure MagicMirror server-only mode
@@ -47,7 +47,7 @@ Acceptance criteria:
 
 - [ ] install OS and browser/client runtime
 - [ ] configure fullscreen/kiosk behavior
-- [ ] point client at Ubuntu dashboard
+- [ ] point client at the server's dashboard
 - [ ] configure browser/process restart behavior
 - [ ] verify reconnect after server restart/network interruption
 

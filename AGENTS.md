@@ -10,9 +10,9 @@ The guiding framing is:
 
 ## Current architectural direction
 
-- A Raspberry Pi home server is the primary application host and system "brain" (ADR-011).
-- MagicMirror² runs on it in server-only mode, with no screen attached.
-- Display clients are browsers on other machines (currently a laptop); a dedicated display appliance may be added later.
+- A home server is the primary application host and system "brain". Any 64-bit Linux host works; do not tie code or docs to one machine (ADR-011).
+- MagicMirror² runs on the server in server-only mode.
+- Display clients are browsers on other devices. A Raspberry Pi 4 running a fullscreen browser is the intended kitchen display.
 - Multiple display clients must remain possible.
 - MagicMirror modules are the presentation layer and can use Node helpers for server-side work.
 - Start integrations simply; introduce a separate shared home-information service only when there is a concrete need for shared data, caching, normalization, or multi-client consumption.

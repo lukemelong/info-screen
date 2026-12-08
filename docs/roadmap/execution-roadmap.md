@@ -48,7 +48,7 @@ Do not mark an item `DONE` merely because code was written.
 
 **Goal:** establish a reliable development and runtime foundation.
 
-**Exit condition:** the Ubuntu host runs MagicMirror reliably as the server, the Raspberry Pi can act as a display client, and basic restart/network failure behavior is understood and documented.
+**Exit condition:** the server runs MagicMirror reliably, the Raspberry Pi can act as a display client, and basic restart/network failure behavior is understood and documented.
 
 ## 0.1 — Repository and environment audit
 
@@ -57,7 +57,7 @@ Do not mark an item `DONE` merely because code was written.
 ### Work
 
 - Inspect the repository and documentation.
-- Inspect the accessible Ubuntu/server environment.
+- Inspect the accessible server environment.
 - Determine current Node.js and package-manager state.
 - Determine whether MagicMirror² is already installed.
 - Determine current Raspberry Pi/display-client status if accessible.
@@ -122,7 +122,7 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 ## 0.4 — Configure MagicMirror server-only mode
 
-**Goal:** move the main application to the intended Ubuntu-server architecture.
+**Goal:** move the main application to the intended server-hosted architecture.
 
 ### Work
 
@@ -133,14 +133,14 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 ### Acceptance criteria
 
-- Ubuntu hosts the MagicMirror server without requiring a local display.
+- The server hosts MagicMirror without requiring a local display.
 - A LAN client can render the dashboard.
 - MagicMirror remains LAN-only.
 - Access configuration is documented.
 
 ---
 
-## 0.5 — Ubuntu service and restart behavior
+## 0.5 — Server service and restart behavior
 
 **Goal:** make the server resilient enough to operate as a household appliance backend.
 
@@ -153,7 +153,7 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 ### Acceptance criteria
 
-- Rebooting the Ubuntu host returns MagicMirror to service without interactive setup.
+- Rebooting the server returns MagicMirror to service without interactive setup.
 - A MagicMirror process failure has a predictable recovery path.
 - Logs/diagnostics are sufficient for troubleshooting.
 
@@ -161,14 +161,14 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 ## 0.6 — Raspberry Pi display client
 
-**Goal:** make the Raspberry Pi a dedicated display appliance for the Ubuntu-hosted dashboard.
+**Goal:** make the Raspberry Pi a dedicated display appliance for the server-hosted dashboard.
 
 ### Work
 
 - Configure the Pi OS/browser/client approach selected from current documentation.
 - Configure network startup.
 - Configure fullscreen/kiosk rendering.
-- Point the client at the Ubuntu MagicMirror server.
+- Point the client at the MagicMirror server.
 - Configure automatic browser/client launch.
 
 ### Acceptance criteria
@@ -185,7 +185,7 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 ### Test scenarios
 
-- Ubuntu reboot.
+- Server reboot.
 - MagicMirror restart.
 - Network interruption.
 - Browser/client restart.
@@ -202,7 +202,11 @@ Baseline documentation only, except for minimal non-invasive changes required to
 
 Do not begin Phase 1 until the system can reliably boot into a working dashboard on the intended display path.
 
-> **Sequencing note (2026-08-15):** Items **0.4–0.7 are DEFERRED** pending Ubuntu server / Raspberry Pi setup. Per user direction, feature development (Phase 1+) proceeds on the macOS workstation while infrastructure is set up later. The Phase 0 exit condition above is superseded by this decision for local feature development — it still applies to the eventual production (Ubuntu + Pi) deployment. See `docs/roadmap/work-log.md` → "Sequencing decision" and "Deferred infrastructure work".
+> **Sequencing note (2026-08-15):** Items **0.4–0.7 are DEFERRED** pending server / display setup. Per user direction, feature development (Phase 1+) proceeds on the macOS workstation while infrastructure is set up later. The Phase 0 exit condition above is superseded by this decision for local feature development — it still applies to the eventual production (server + display) deployment. See `docs/roadmap/work-log.md` → "Sequencing decision" and "Deferred infrastructure work".
+
+---
+
+> **Update (2026-12-07):** 0.4 and 0.5 are resumed and no longer deferred. Follow `docs/operations/server-setup.md`. 0.6 and 0.7 wait on the display hardware.
 
 ---
 

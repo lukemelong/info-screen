@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Set up the dashboard as a boot service on a 64-bit Raspberry Pi / Debian host.
+# Set up the dashboard as a boot service on a 64-bit Linux server with systemd.
+# See docs/operations/server-setup.md for requirements, checks and fixes.
 #
-# Before running: clone this repo on the Pi and copy your .env into it.
+# Before running: clone this repo on the server and copy your .env into it.
 # Run as your normal user (not with sudo); it asks for sudo where needed.
 # Safe to run again, for example after `git pull`.
 set -euo pipefail
@@ -19,8 +20,11 @@ fail() {
 }
 
 [[ ${EUID} -ne 0 ]] || fail "run this as your normal user, not with sudo."
-[[ "$(dpkg --print-architecture)" == "arm64" || "$(dpkg --print-architecture)" == "amd64" ]] ||
-	fail "this needs a 64-bit OS; Node has no 32-bit ARM build."
+[[ "$(uname -s)" == "Linux" ]] || fail "this script is for Linux. Elsewhere, see docs/operations/server-setup.md."
+[[ "$(getconf LONG_BIT)" == "64" ]] || fail "this needs a 64-bit OS."
+for cmd in git curl ip ss systemctl sudo; do
+	command -v "${cmd}" >/dev/null || fail "'${cmd}' is not installed. See docs/operations/server-setup.md."
+done
 [[ -f "${ENV_FILE}" ]] || fail "${ENV_FILE} is missing. Copy it from your computer first."
 chmod 600 "${ENV_FILE}"
 
@@ -32,11 +36,6 @@ PORT="$(env_value DASHBOARD_PORT)"
 PORT="${PORT:-8080}"
 if ! systemctl is-active --quiet "${SERVICE}" && [[ -n "$(ss -Hltn "sport = :${PORT}")" ]]; then
 	fail "port ${PORT} is already in use. Add DASHBOARD_PORT=<free port> to .env and run again."
-fi
-
-if ! command -v git >/dev/null || ! command -v curl >/dev/null; then
-	sudo apt-get update
-	sudo apt-get install -y git curl
 fi
 
 # Node, at the version pinned in .nvmrc
@@ -57,10 +56,13 @@ fi
 (cd MagicMirror && npm run install-mm)
 
 # Let other devices on the home network connect (kept in .env, not in git)
+iface="$(ip -4 route show default | awk '{print $5; exit}')"
 if [[ -z "$(env_value DASHBOARD_ADDRESS)" ]]; then
-	iface="$(ip -4 route show default | awk '{print $5; exit}')"
 	subnet="$(ip -4 route show dev "${iface}" scope link | awk '$1 ~ /\// {print $1; exit}')"
-	[[ -n "${subnet}" ]] || fail "could not detect your network. Set DASHBOARD_ADDRESS and DASHBOARD_ALLOWED_IPS in .env."
+	# Only private (home/office) ranges are allowed automatically, so that a
+	# server with a public address is never opened to its neighbours.
+	[[ "${subnet}" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.) ]] ||
+		fail "no private network detected. Set DASHBOARD_ADDRESS and DASHBOARD_ALLOWED_IPS in .env, then run again."
 	printf '\nDASHBOARD_ADDRESS=0.0.0.0\nDASHBOARD_ALLOWED_IPS=%s\n' "${subnet}" >>"${ENV_FILE}"
 	echo "Allowing devices on ${subnet} (change DASHBOARD_ALLOWED_IPS in .env to narrow this)."
 fi
@@ -87,10 +89,11 @@ sudo systemctl enable "${SERVICE}"
 sudo systemctl restart "${SERVICE}"
 
 for _ in $(seq 1 60); do
-	if curl -fs -o /dev/null "http://127.0.0.1:${PORT}/"; then
+	if curl -fs -o /dev/null "http://localhost:${PORT}/"; then
 		echo
-		echo "Running. On your laptop open: http://$(hostname).local:${PORT}"
-		echo "Or by address:                http://$(hostname -I | awk '{print $1}'):${PORT}"
+		server_ip="$(ip -4 -o addr show dev "${iface}" | awk '{sub(/\/.*/, "", $4); print $4; exit}')"
+		echo "Running. From another device open: http://${server_ip}:${PORT}"
+		echo "If that does not load, check the server's firewall (see docs/operations/server-setup.md)."
 		exit 0
 	fi
 	sleep 2

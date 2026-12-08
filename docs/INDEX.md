@@ -30,6 +30,7 @@ This directory is deliberately split so an agent can load only the context relev
 - `roadmap/execution-roadmap.md` — exact task order and acceptance criteria.
 - `roadmap/work-log.md` — progress, Current Work Item, and handoff state.
 - `operations/development-workflow.md` — development/deployment conventions.
+- `operations/server-setup.md` — install, verify and troubleshoot on any server (start here for deployment).
 
 ### Feature implementation
 
